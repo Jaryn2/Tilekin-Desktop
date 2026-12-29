@@ -104,6 +104,8 @@ pub fn proposal(mut p: Project, text: &str, online: bool) -> Res<Project> {
         }
         if edits["preset"] != p.preset {
             base["studio"]["effects"]["catalog"] = json!(0);
+            base["studio"]["work"]["values"]["recipe"] = json!(0);
+            base["studio"]["work"]["sequence"] = json!([]);
             base["source"] = json!([])
         }
         return Project::read(base);
@@ -127,6 +129,8 @@ pub fn proposal(mut p: Project, text: &str, online: bool) -> Res<Project> {
         if tags.split('|').any(|k| q.contains(k)) {
             p.studio.effects.remove("catalog");
             p.preset = i;
+            p.studio.work.values.remove("recipe");
+            p.studio.work.sequence.clear();
             p.source.clear();
             break;
         }
@@ -227,6 +231,9 @@ pub fn operation(name: &str, args: Value) -> Res<Value> {
         Project::default()
     };
     match name {
+        "region" | "building" | "lights" | "batch" | "reference" => {
+            crate::delivery::preview(&p, name, &args)
+        }
         "catalog" => Ok(
             json!({"library":serde_json::from_str::<Value>(LIB).unwrap(),"targets":TARGETS,"collection":crate::catalog::catalog(),"project":p}),
         ),
@@ -434,6 +441,12 @@ pub fn cli(args: &[String]) -> Res<()> {
             }
         }
         "serve" => serve()?,
+        "deliver" if args.len() == 5 => {
+            let p = Project::read(
+                serde_json::from_slice(&crate::read(Path::new(&args[2]))?).map_err(err)?,
+            )?;
+            crate::delivery::write(&p, &args[3], Path::new(&args[4]))?
+        }
         "export" if args.len() >= 4 => {
             let p = Project::read(
                 serde_json::from_slice(&fs::read(&args[2]).map_err(err)?).map_err(err)?,

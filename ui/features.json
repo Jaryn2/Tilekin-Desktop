@@ -1,0 +1,12 @@
+{
+ "World":["Seeded terrain","Continents and islands","Ocean level","Biome regions","Mountain threshold","River channels","Connected road network","Village sites","Terrain statistics","Use region as main map"],
+ "Reference":["Local image import","Region sampling","Ignore transparent pixels","Dominant color extraction","Palette size control","Brightness ordering","Contrast measurement","Edge density analysis","Match surface and ground","Apply pixel style"],
+ "Live sync":["Explicit destination","Target selection","Manual refresh","Debounced refresh","Pause and resume","One writer per session","Coalesce rapid edits","Skip unchanged files","Error recovery","Unity auto rebuild"],
+ "Buildings":["Seeded facade","Width in tiles","Floor count","Roof profile","Roof color","Wall material","Window spacing","Lit windows","Door position","Transparent building PNG"],
+ "Motion":["Keyframe tracks","Linear interpolation","Hold interpolation","Smooth interpolation","Pixel motion masks","Source strip import","Contact playback","Particle emitter","Wind drift","Frame preview"],
+ "Exchange":["Install local pack","Artwork thumbnails","Author credit","Tag filtering","Text search","Favorite packs","Sort library","Preview before applying","Remove installed pack","Share clean copy"],
+ "Canvas":["Sparse coordinate space","Drag to pan","Zoom control","Paint terrain","Erase override","Brush radius","Coordinate jump","Named bookmarks","Undo strokes","Export current region"],
+ "Lighting":["Height map","Normal map","Emission map","Ambient occlusion","Height contrast","Normal strength","Invert green channel","Emission cutoff","Moving light preview","Tile-local sampling"],
+ "Pack builder":["Pack name","Author metadata","Version metadata","License notes","Search tags","Contact sheet","Include editable copy","Include lighting maps","Export manifest","Private data removal"],
+ "Variations":["Deterministic batch seed","Batch size","Hue range","Lightness range","Texture range","Keep color palette","Lock seed","Contact sheet grid","Apply selected variation","Export batch"]
+}

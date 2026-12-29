@@ -10,6 +10,7 @@ namespace TilekinDesktop {
     }
     public sealed class StudioTerrain : TileBase {
         public Sprite[] atlas;
+        public WorldSettings world;
         public int[] timeline, lookup, shapes, weights;
         public StudioCondition[] custom;
         public int fps, spread, collision, patch, offset;
@@ -70,6 +71,10 @@ namespace TilekinDesktop {
         }
         public override bool GetTileAnimationData(Vector3Int p, ITilemap map, ref TileAnimationData a) {
             if(timeline.Length<2 || (freeze && fixedIndex<0)) return false;
+            if(world!=null&&world.contact&&Application.isPlaying){
+                var scene=map?.GetComponent<StudioWorld>();
+                if(!scene||!scene.enabled||!scene.Active(p))return false;
+            }
             uint h=Hash(p.x,p.y,seed); int k=Cell(p,map,out var rule),n=timeline.Length;
             if(rule!=null && rule.still) return false;
             int start=flow?p.x*flowX+p.y*flowY:randomStart?(int)(h%n):0;

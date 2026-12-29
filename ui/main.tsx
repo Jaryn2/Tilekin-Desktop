@@ -1,3 +1,6 @@
+import { Maker } from "./maker";
+import { paths } from "./paths";
+import { useLive } from "./sync";
 import { Connect, Comparison, VariantList } from "./connect";
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -101,7 +104,12 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
     [sync, auto] = useState(false),
     [folder, setFolder] = useState(""),
     [guide, teach] = useState(-1),
-    [more, expand] = useState(false);
+    [course, follow] = useState(-1),
+    [step, moveTo] = useState(0),
+    [search, query] = useState(""),
+    [completed, complete] = usePref<number[]>("guidedPaths", []),
+    [tab, showTab] = useState("Layers");
+  const live = useLive(p, chosen, folder, report);
   const [dims, dimensions] = useState([p.w, p.h]),
     [dirty, mark] = useState(recover);
   useEffect(() => {
@@ -118,6 +126,27 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
   const change = (delta: Partial<Project>, merge = "") => {
     const h = hist.current,
       n = { ...cur.current, ...delta };
+    if (
+      !delta.schema &&
+      (delta.source !== undefined || delta.preset !== undefined) &&
+      (!delta.studio || delta.studio.work === cur.current.studio.work)
+    ) {
+      const w = n.studio.work;
+      if (w.values.recipe || w.sequence.length)
+        n.studio = {
+          ...n.studio,
+          work: { ...w, values: { ...w.values, recipe: 0 }, sequence: [] },
+        };
+    }
+    if (
+      !delta.schema &&
+      (delta.preset !== undefined || delta.source !== undefined) &&
+      n.studio.effects.legacyEdge
+    )
+      n.studio = {
+        ...n.studio,
+        effects: { ...n.studio.effects, legacyEdge: 0 },
+      };
     if (!merge || merge !== h.merge) {
       h.past.push(cur.current);
       if (h.past.length > 80) h.past.shift();
@@ -148,6 +177,7 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
     set(d);
     cur.current = d;
     mark(!!d.legacy);
+    live.reset();
     setFolder("");
     auto(false);
     discard();
@@ -197,6 +227,8 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
     if (guide >= 0) {
       let el = document.getElementById(lessons[guide][2]);
       el?.classList.add("teach");
+      if (el?.id.startsWith("studio-"))
+        document.querySelector(".desk .benchTools")?.classList.add("teach");
       el?.scrollIntoView({ block: "nearest" });
     }
   }, [guide, mode]);
@@ -220,9 +252,10 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
       if (op !== "png") {
         mark(false);
         if (op === "copy") {
+          live.reset();
           setFolder("");
           auto(false);
-        } else if (sync && folder && chosen.length) {
+        } else if (sync && !live.on && folder && chosen.length) {
           try {
             await api("sync", { project: p, targets: chosen });
             report("Saved and updated " + chosen.length + " exports.");
@@ -276,13 +309,28 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   });
-  function start(i: number) {
+  function start(i: number, path = -1, index = 0) {
+    follow(path);
+    moveTo(index);
+    query("");
     teach(i);
     if (i >= 0) {
       setMode(lessons[i][1]);
+      showTab(i === 6 ? "Motion" : "Layers");
       section(lessons[i][2].split("-")[1] ?? "Basics");
     }
     show("");
+  }
+  const atEnd =
+    course < 0
+      ? guide === lessons.length - 1
+      : step === paths[course][1].length - 1;
+  function advance() {
+    if (course < 0) return start(atEnd ? -1 : guide + 1);
+    if (!atEnd) return start(paths[course][1][step + 1], course, step + 1);
+    if (!completed.includes(course)) complete([...completed, course]);
+    start(-1);
+    report("Finished " + paths[course][0] + ". Find more paths in Tutorials.");
   }
   function resize(w: number, h: number) {
     if (
@@ -411,145 +459,6 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
       remember([{ name: prompt, p: q }, ...recent].slice(0, 16));
       report("Preview only. Compare or apply to your project.");
     });
-  const libraryPane = (
-    <>
-      <div className="bar">
-        <h2>Terrain library</h2>
-        <button className="quiet" onClick={() => expand(!more)}>
-          {more ? "Less" : "All 12"}
-          <ChevronDown />
-        </button>
-      </div>
-      <div className="picks" id="terrain">
-        {(more ? library.sets.map((_, i) => i) : [0, 1, 2, 6, 3, 8]).map(
-          (i) => (
-            <button
-              key={i}
-              aria-pressed={
-                !p.studio.effects.catalog && !p.source.length && p.preset === i
-              }
-              onClick={() =>
-                change({
-                  studio: {
-                    ...p.studio,
-                    effects: { ...p.studio.effects, catalog: 0 },
-                    order: [],
-                    holds: [],
-                  },
-                  preset: i,
-                  source: [],
-                  frames: library.sets[i].frames,
-                  ...(library.sets.some((t) => t.name === p.name)
-                    ? { name: library.sets[i].name }
-                    : {}),
-                })
-              }
-            >
-              <img alt="" src={images[i]} />
-              {library.sets[i].name}
-            </button>
-          ),
-        )}
-      </div>
-      <button
-        className="full"
-        aria-pressed={p.preset === 12 && !p.source.length}
-        onClick={() =>
-          change({
-            preset: 12,
-            source: [],
-            studio: {
-              ...p.studio,
-              effects: { ...p.studio.effects, catalog: 0 },
-            },
-          })
-        }
-      >
-        Procedural surface
-      </button>
-      <button className="full" onClick={() => go("Collection")}>
-        Browse 26 biomes
-      </button>
-      {p.preset === 12 && (
-        <div className="group">
-          {colors("ink", "Surface")}
-          {colors("ground", "Background")}
-          {seed}
-        </div>
-      )}
-      <div className="group">
-        <div className="bar">
-          <h2>Color</h2>
-          <button
-            className="quiet"
-            onClick={() =>
-              change({ hue: 0, brightness: 0, contrast: 0, saturation: 0 })
-            }
-          >
-            Reset
-          </button>
-        </div>
-        {range("hue", "Hue", -180, 180, "°")}
-        {range("brightness", "Brightness", -100, 100, "%")}
-        {range("saturation", "Saturation", -100, 100, "%")}
-        {range("contrast", "Contrast", -100, 100, "%")}
-      </div>
-    </>
-  );
-  const advanced = (
-    <>
-      <h2>Terrain settings</h2>
-      <label>
-        Studio tools
-        <select value="" onChange={(ev) => go(ev.target.value)}>
-          <option disabled value="">
-            Choose a tool
-          </option>
-          {sections.map((k) => (
-            <option key={k}>{k}</option>
-          ))}
-        </select>
-      </label>
-      <label id="view">
-        Game type
-        <select
-          value={p.view}
-          onChange={(e) => change({ view: e.target.value })}
-        >
-          <option value="terrain">Top-down</option>
-          <option value="platform">Platformer</option>
-          <option value="iso">Isometric</option>
-        </select>
-      </label>
-      {p.view === "platform" && colors("ground", "Wall color")}
-      <label id="rules">
-        Auto-tiling
-        <select
-          value={p.rules}
-          onChange={(e) => change({ rules: +e.target.value })}
-        >
-          <option value={8}>8 neighbors · corners</option>
-          <option value={4}>4 neighbors · sides</option>
-          <option value={0}>Off · fill only</option>
-        </select>
-      </label>
-      {toggle("transparent", "Transparent background")}
-      {seed}
-      <div className="group" id="motion">
-        <h2>Animation</h2>
-        {range("frames", "Frames", 1, 16)}
-        {range("fps", "Playback", 1, 60, " fps")}
-        {toggle("ping", "Ping-pong")}
-        {toggle("random", "Random starts")}
-        {range("spread", "Speed variation", 0, 75, "%")}
-        <p>
-          {p.frames === 1
-            ? "One frame produces static art."
-            : "Pause to inspect frames in sync."}
-        </p>
-      </div>
-    </>
-  );
   const workshop = (
     <div id="tools">
       <h2>Quick effects</h2>
@@ -693,6 +602,7 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
               disabled={!!candidate}
               onClick={() => {
                 setMode(m);
+                if (m === "Advanced") showTab("Layers");
                 if (m === "Workshop") section("Basics");
                 teach(-1);
               }}
@@ -731,7 +641,10 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
           <button
             id="export"
             className="primary"
-            onClick={() => show("Export")}
+            onClick={() => {
+              live.pause();
+              show("Export");
+            }}
             disabled={!!candidate}
           >
             <Download />
@@ -742,14 +655,13 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
       {guide >= 0 && (
         <div className="guide">
           <b>
-            {guide + 1}/{lessons.length} · {lessons[guide][0]}
+            {course < 0
+              ? guide + 1 + "/" + lessons.length
+              : step + 1 + "/" + paths[course][1].length}{" "}
+            · {lessons[guide][0]}
           </b>
           <span>{lessons[guide][3]}</span>
-          <button
-            onClick={() => start(guide === lessons.length - 1 ? -1 : guide + 1)}
-          >
-            {guide === lessons.length - 1 ? "Done" : "Next"}
-          </button>
+          <button onClick={advance}>{atEnd ? "Done" : "Next"}</button>
           <button aria-label="End tutorial" onClick={() => teach(-1)}>
             <X />
           </button>
@@ -795,167 +707,319 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
           </button>
         </div>
       )}
-      <main>
-        <aside>
-          <fieldset disabled={!!candidate}>
-            {mode === "Classic" ? (
-              libraryPane
-            ) : mode === "Advanced" ? (
-              advanced
-            ) : mode === "Draw" ? (
-              <Source p={p} change={change} report={report} />
-            ) : mode === "Workshop" ? (
-              <Workshop
-                {...{ p, change, go, report, page }}
-                basics={workshop}
-                open={() => history()}
-              />
-            ) : (
-              ai
-            )}
-          </fieldset>
-        </aside>
-        {candidate && split ? (
-          <Comparison p={p} other={candidate} report={report} />
-        ) : mode === "Workshop" && desks.includes(page) && !candidate ? (
-          <Desk
-            {...{ p, change, go, report, page, jump }}
-            canUndo={!!hist.current.past.length}
-            canRedo={!!hist.current.future.length}
-            save={() => file("png")}
-          />
-        ) : (
-          <Stage
-            p={current}
-            change={change}
-            report={report}
-            undo={() => jump(true)}
-            redo={() => jump(false)}
-            canUndo={!!hist.current.past.length}
-            canRedo={!!hist.current.future.length}
-            compare={!!candidate}
-          />
-        )}
-        <aside className="inspector">
-          <fieldset disabled={!!candidate}>
-            <div className="bar">
-              <h2>Project</h2>
-              <small>{dirty ? "Edited" : "Local"}</small>
-            </div>
-            <label>
-              Name
-              <input
-                type="text"
-                value={p.name}
-                maxLength={42}
-                onChange={(e) => change({ name: e.target.value }, "name")}
-                onBlur={() => {
-                  if (!p.name.trim()) change({ name: "Untitled" });
-                }}
-              />
-            </label>
-            <label>
-              Tile size
-              <select value={p.size} onChange={(e) => size(+e.target.value)}>
-                {[8, 16, 24, 32, 48, 64].map((n) => (
-                  <option key={n} value={n}>
-                    {n} × {n} px
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="group">
-              <h2>Test map</h2>
-              <div className="layouts">
-                {["Islands", "Path", "Hollow", "Fill", "Clear"].map((s, i) => (
+      {!candidate && (mode === "Classic" || mode === "Advanced") ? (
+        <Maker
+          {...{
+            p,
+            change,
+            go,
+            report,
+            tab,
+            showTab,
+            images,
+            history,
+            jump,
+            size,
+          }}
+          advanced={mode === "Advanced"}
+          canUndo={!!hist.current.past.length}
+          canRedo={!!hist.current.future.length}
+          save={() => file("png")}
+          build={(unity) => {
+            live.pause();
+            if (unity) choose(["Unity"]);
+            show("Export");
+          }}
+          project={
+            <fieldset disabled={!!candidate}>
+              <div className="bar">
+                <h2>Project</h2>
+                <small>{dirty ? "Edited" : "Local"}</small>
+              </div>
+              <label>
+                Name
+                <input
+                  type="text"
+                  value={p.name}
+                  maxLength={42}
+                  onChange={(e) => change({ name: e.target.value }, "name")}
+                  onBlur={() => {
+                    if (!p.name.trim()) change({ name: "Untitled" });
+                  }}
+                />
+              </label>
+              <div className="group">
+                <h2>Test map</h2>
+                <div className="line dims">
+                  {["Columns", "Rows"].map((s, i) => (
+                    <label key={s}>
+                      {s}
+                      <input
+                        type="number"
+                        min="1"
+                        max="128"
+                        value={dims[i]}
+                        onChange={(e) =>
+                          dimensions(
+                            i
+                              ? [dims[0], +e.target.value]
+                              : [+e.target.value, dims[1]],
+                          )
+                        }
+                      />
+                    </label>
+                  ))}
                   <button
-                    key={i}
-                    onClick={() =>
-                      change({
-                        w: i < 3 ? 12 : p.w,
-                        h: i < 3 ? 9 : p.h,
-                        cells:
-                          i < 3
-                            ? library.maps[i]
-                            : Array(p.w * p.h).fill(i === 3),
-                      })
-                    }
+                    aria-label="Resize"
+                    title="Resize"
+                    onClick={() => resize(dims[0], dims[1])}
                   >
-                    {s}
+                    <Check />
                   </button>
-                ))}
+                </div>
               </div>
-              <div className="line dims">
-                {["Columns", "Rows"].map((s, i) => (
-                  <label key={s}>
-                    {s}
+              <div className="group">
+                <h2>Export targets</h2>
+                <div className="targets">
+                  {chosen.map((t) => (
+                    <button
+                      key={t}
+                      onClick={() => {
+                        live.pause();
+                        show("Export");
+                      }}
+                    >
+                      {title(t)}
+                    </button>
+                  ))}
+                  <button
+                    className="quiet"
+                    onClick={() => {
+                      live.pause();
+                      show("Export");
+                    }}
+                  >
+                    Edit
+                  </button>
+                </div>
+                <p>{engines.find((e) => e[0] === chosen[0])?.[1]}</p>
+                <button className="full" onClick={() => file("png")}>
+                  Save atlas PNG
+                </button>
+                {folder && (
+                  <label className="toggle">
                     <input
-                      type="number"
-                      min="1"
-                      max="128"
-                      value={dims[i]}
-                      onChange={(e) =>
-                        dimensions(
-                          i
-                            ? [dims[0], +e.target.value]
-                            : [+e.target.value, dims[1]],
-                        )
-                      }
+                      type="checkbox"
+                      checked={sync}
+                      onChange={(e) => auto(e.target.checked)}
                     />
+                    Refresh exports on Save
                   </label>
-                ))}
-                <button
-                  aria-label="Resize"
-                  title="Resize"
-                  onClick={() => resize(dims[0], dims[1])}
-                >
-                  <Check />
-                </button>
+                )}
               </div>
-            </div>
-            <div className="group">
-              <h2>Export targets</h2>
-              <div className="targets">
-                {chosen.map((t) => (
-                  <button key={t} onClick={() => show("Export")}>
-                    {title(t)}
-                  </button>
-                ))}
-                <button className="quiet" onClick={() => show("Export")}>
-                  Edit
-                </button>
-              </div>
-              <p>{engines.find((e) => e[0] === chosen[0])?.[1]}</p>
-              <button className="full" onClick={() => file("png")}>
-                Save atlas PNG
-              </button>
-              {folder && (
-                <label className="toggle">
-                  <input
-                    type="checkbox"
-                    checked={sync}
-                    onChange={(e) => auto(e.target.checked)}
-                  />
-                  Refresh exports on Save
-                </label>
+            </fieldset>
+          }
+        >
+          {
+            <Stage
+              p={current}
+              change={change}
+              report={report}
+              undo={() => jump(true)}
+              redo={() => jump(false)}
+              canUndo={!!hist.current.past.length}
+              canRedo={!!hist.current.future.length}
+              compare={!!candidate}
+            />
+          }
+        </Maker>
+      ) : (
+        <main>
+          <aside>
+            <fieldset disabled={!!candidate}>
+              {mode === "Draw" ? (
+                <Source p={p} change={change} report={report} />
+              ) : mode === "Workshop" ? (
+                <Workshop
+                  {...{ p, change, go, report, page }}
+                  basics={workshop}
+                  open={() => history()}
+                />
+              ) : (
+                ai
               )}
-            </div>
-          </fieldset>
-          <p className="tip">
-            {candidate
-              ? "Apply to edit the preview or discard it to return."
-              : mode === "Classic"
-                ? "Start here → Paint on the map or choose Draw to build a tileset from a single tile."
-                : "Your map and settings travel with you across workspaces."}
-          </p>
-        </aside>
-      </main>
+            </fieldset>
+          </aside>
+          {candidate && split ? (
+            <Comparison p={p} other={candidate} report={report} />
+          ) : mode === "Workshop" && desks.includes(page) && !candidate ? (
+            <Desk
+              {...{ p, change, go, report, page, jump }}
+              livePanel={
+                <>
+                  {live.control}
+                  <button
+                    disabled={live.busy}
+                    onClick={() => {
+                      live.pause();
+                      show("Export");
+                    }}
+                  >
+                    Choose destination and targets
+                  </button>
+                </>
+              }
+              canUndo={!!hist.current.past.length}
+              canRedo={!!hist.current.future.length}
+              save={() => file("png")}
+            />
+          ) : (
+            <Stage
+              p={current}
+              change={change}
+              report={report}
+              undo={() => jump(true)}
+              redo={() => jump(false)}
+              canUndo={!!hist.current.past.length}
+              canRedo={!!hist.current.future.length}
+              compare={!!candidate}
+            />
+          )}
+          <aside className="inspector">
+            <fieldset disabled={!!candidate}>
+              <div className="bar">
+                <h2>Project</h2>
+                <small>{dirty ? "Edited" : "Local"}</small>
+              </div>
+              <label>
+                Name
+                <input
+                  type="text"
+                  value={p.name}
+                  maxLength={42}
+                  onChange={(e) => change({ name: e.target.value }, "name")}
+                  onBlur={() => {
+                    if (!p.name.trim()) change({ name: "Untitled" });
+                  }}
+                />
+              </label>
+              <label>
+                Tile size
+                <select value={p.size} onChange={(e) => size(+e.target.value)}>
+                  {[8, 16, 24, 32, 48, 64].map((n) => (
+                    <option key={n} value={n}>
+                      {n} × {n} px
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="group">
+                <h2>Test map</h2>
+                <div className="layouts">
+                  {["Islands", "Path", "Hollow", "Fill", "Clear"].map(
+                    (s, i) => (
+                      <button
+                        key={i}
+                        onClick={() =>
+                          change({
+                            w: i < 3 ? 12 : p.w,
+                            h: i < 3 ? 9 : p.h,
+                            cells:
+                              i < 3
+                                ? library.maps[i]
+                                : Array(p.w * p.h).fill(i === 3),
+                          })
+                        }
+                      >
+                        {s}
+                      </button>
+                    ),
+                  )}
+                </div>
+                <div className="line dims">
+                  {["Columns", "Rows"].map((s, i) => (
+                    <label key={s}>
+                      {s}
+                      <input
+                        type="number"
+                        min="1"
+                        max="128"
+                        value={dims[i]}
+                        onChange={(e) =>
+                          dimensions(
+                            i
+                              ? [dims[0], +e.target.value]
+                              : [+e.target.value, dims[1]],
+                          )
+                        }
+                      />
+                    </label>
+                  ))}
+                  <button
+                    aria-label="Resize"
+                    title="Resize"
+                    onClick={() => resize(dims[0], dims[1])}
+                  >
+                    <Check />
+                  </button>
+                </div>
+              </div>
+              <div className="group">
+                <h2>Export targets</h2>
+                <div className="targets">
+                  {chosen.map((t) => (
+                    <button
+                      key={t}
+                      onClick={() => {
+                        live.pause();
+                        show("Export");
+                      }}
+                    >
+                      {title(t)}
+                    </button>
+                  ))}
+                  <button
+                    className="quiet"
+                    onClick={() => {
+                      live.pause();
+                      show("Export");
+                    }}
+                  >
+                    Edit
+                  </button>
+                </div>
+                <p>{engines.find((e) => e[0] === chosen[0])?.[1]}</p>
+                <button className="full" onClick={() => file("png")}>
+                  Save atlas PNG
+                </button>
+                {folder && (
+                  <label className="toggle">
+                    <input
+                      type="checkbox"
+                      checked={sync}
+                      onChange={(e) => auto(e.target.checked)}
+                    />
+                    Refresh exports on Save
+                  </label>
+                )}
+              </div>
+            </fieldset>
+            <p className="tip">
+              {candidate
+                ? "Apply to edit the preview or discard it to return."
+                : mode === "Classic"
+                  ? "Start here → Paint on the map or choose Draw to build a tileset from a single tile."
+                  : "Your map and settings travel with you across workspaces."}
+            </p>
+          </aside>
+        </main>
+      )}
       <footer role="status">
         <span>{busy || message}</span>
         {linked ? (
           <button onClick={() => show("Connect")}>Local session active</button>
         ) : (
-          <span>Tilekin Studio · 0.2 preview</span>
+          <span>{live.on ? "Sync on · " : ""}Tilekin Studio · 0.3 preview</span>
         )}
       </footer>
       {busy && (
@@ -1016,14 +1080,54 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
             </>
           )}
           {modal === "Tutorials" && (
-            <div className="list">
-              {lessons.map(([s], i) => (
-                <button key={i} onClick={() => start(i)}>
-                  {i + 1}. {s}
-                  <ArrowRight />
-                </button>
-              ))}
-            </div>
+            <>
+              <label>
+                Find a tutorial
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(ev) => query(ev.target.value)}
+                  placeholder="Try water, lighting or palette"
+                />
+              </label>
+              <details className="courses" open={!!search}>
+                <summary>
+                  Guided paths · {completed.length} of {paths.length} finished
+                </summary>
+                <div className="routes">
+                  {paths.map(
+                    ([name, ids], i) =>
+                      name
+                        .toLowerCase()
+                        .includes(search.trim().toLowerCase()) && (
+                        <button key={name} onClick={() => start(ids[0], i)}>
+                          {name}
+                          <small>
+                            {completed.includes(i)
+                              ? "Finished"
+                              : ids.length + " steps"}
+                          </small>
+                        </button>
+                      ),
+                  )}
+                </div>
+              </details>
+              <h3>Individual lessons</h3>
+              <div className="list">
+                {lessons.map(
+                  ([s], i) =>
+                    s.toLowerCase().includes(search.trim().toLowerCase()) && (
+                      <button key={i} onClick={() => start(i)}>
+                        {i + 1}. {s}
+                        <ArrowRight />
+                      </button>
+                    ),
+                )}
+              </div>
+              {![...paths, ...lessons].some(([name]) =>
+                name.toLowerCase().includes(search.trim().toLowerCase()),
+              ) && <p>No matching tutorials. Try a shorter search.</p>}
+            </>
           )}
           {modal === "Send to Codex?" && (
             <>
@@ -1243,6 +1347,7 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
                       targets: chosen,
                     });
                     if (s) {
+                      live.reset();
                       setFolder(s);
                       report("Exported to " + s);
                       close();

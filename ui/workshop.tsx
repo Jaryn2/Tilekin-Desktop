@@ -1,3 +1,5 @@
+import { Navigator, pages } from "./work";
+import features from "./features.json";
 import { Collection } from "./collection";
 import { ArtEditor } from "./style-editor";
 import React, { useEffect, useRef, useState } from "react";
@@ -29,6 +31,7 @@ import {
   resizeStudio,
 } from "./studio";
 export const desks = [
+  ...pages,
   "Junctions",
   "Animation",
   "Pixels",
@@ -44,9 +47,11 @@ export function Workshop({
   report,
   page,
   basics,
+  inline,
   open,
 }: Tools & {
   page: string;
+  inline?: boolean;
   basics: React.ReactNode;
   open: (name: string) => void;
 }) {
@@ -69,6 +74,11 @@ export function Workshop({
       [k, k],
       ...(settings[k] || []).map(([, label]) => [label, k]),
     ])
+    .concat(
+      Object.entries(features).flatMap(([k, a]) =>
+        a.map((label) => [label, k === "Variations" ? "Batch variations" : k]),
+      ),
+    )
     .filter(([label]) => label.toLowerCase().includes(search.toLowerCase()));
   const picker = (key: string, label: string, options: string[]) => (
     <label>
@@ -118,76 +128,100 @@ export function Workshop({
   }, [target, page]);
   return (
     <div className="work">
-      <div className="bar">
-        <h2>Workshop</h2>
-        <button
-          title="Favorite this section"
-          aria-label="Favorite this section"
-          aria-pressed={stars.includes(page)}
-          onClick={() =>
-            favorite(
-              stars.includes(page)
-                ? stars.filter((k) => k !== page)
-                : [...stars, page],
-            )
-          }
-        >
-          <Star />
-        </button>
-      </div>
-      <div className="searchbox">
-        <Search />
-        <input
-          aria-label="Search workshop"
-          type="search"
-          placeholder="Find a setting"
-          value={search}
-          onChange={(ev) => query(ev.target.value)}
-          onKeyDown={(ev) => {
-            if (ev.key === "Escape") query("");
-            if (ev.key === "Enter" && items[0]) {
-              select(items[0][1]);
-              focus(items[0][0]);
-            }
-          }}
-        />
-      </div>
-      {search && (
-        <div className="results">
-          {items.map(([label, key]) => (
+      {!inline && (
+        <>
+          <div className="bar">
+            <h2>Workshop</h2>
             <button
-              key={label + key}
-              onClick={() => {
-                select(key);
-                focus(label);
-              }}
+              title="Favorite this section"
+              aria-label="Favorite this section"
+              aria-pressed={stars.includes(page)}
+              onClick={() =>
+                favorite(
+                  stars.includes(page)
+                    ? stars.filter((k) => k !== page)
+                    : [...stars, page],
+                )
+              }
             >
-              {label}
-              <small>{key}</small>
+              <Star />
             </button>
-          ))}
-          {!items.length && <p>No match. Try rain or slope.</p>}
-        </div>
+          </div>
+          <div className="searchbox">
+            <Search />
+            <input
+              aria-label="Search workshop"
+              type="search"
+              placeholder="Find a setting"
+              value={search}
+              onChange={(ev) => query(ev.target.value)}
+              onKeyDown={(ev) => {
+                if (ev.key === "Escape") query("");
+                if (ev.key === "Enter" && items[0]) {
+                  select(items[0][1]);
+                  focus(items[0][0]);
+                }
+              }}
+            />
+          </div>
+          {search && (
+            <div className="results">
+              {items.map(([label, key]) => (
+                <button
+                  key={label + key}
+                  onClick={() => {
+                    select(key);
+                    focus(label);
+                  }}
+                >
+                  {label}
+                  <small>{key}</small>
+                </button>
+              ))}
+              {!items.length && <p>No match. Try rain or slope.</p>}
+            </div>
+          )}
+          <select
+            aria-label="Workshop section"
+            value={page}
+            onChange={(ev) => select(ev.target.value)}
+          >
+            {stars.length > 0 && (
+              <optgroup label="Favorites">
+                {stars.map((k) => (
+                  <option key={k}>{k}</option>
+                ))}
+              </optgroup>
+            )}
+            <optgroup label="All tools">
+              {sections.map((k) => (
+                <option key={k}>{k}</option>
+              ))}
+            </optgroup>
+          </select>
+        </>
       )}
-      <select
-        aria-label="Workshop section"
-        value={page}
-        onChange={(ev) => select(ev.target.value)}
-      >
-        {stars.length > 0 && (
-          <optgroup label="Favorites">
-            {stars.map((k) => (
-              <option key={k}>{k}</option>
-            ))}
-          </optgroup>
-        )}
-        <optgroup label="All tools">
-          {sections.map((k) => (
-            <option key={k}>{k}</option>
-          ))}
-        </optgroup>
-      </select>
       <div id={"studio-" + page} className="workBody">
+        {pages.includes(page) && <Navigator page={page} go={select} />}
+        {page === "Basics" && (
+          <div className="group">
+            <h2>Studio tools</h2>
+            <div className="chips">
+              {[
+                "World",
+                "Recipes",
+                "Reference",
+                "Motion",
+                "Pack builder",
+                "Live sync",
+              ].map((k) => (
+                <button key={k} onClick={() => select(k)}>
+                  {k}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         {page === "Basics" && (
           <>
             {basics}
@@ -220,6 +254,21 @@ export function Workshop({
         )}
         {page === "Collection" && <Collection {...{ p, change, go, report }} />}
         {page === "Styles" && <ArtEditor {...{ p, change, go, report }} />}
+        {page === "Materials" && (
+          <button className="full" onClick={() => go("Grades")}>
+            Layer masks and adjustments
+          </button>
+        )}
+        {page === "Physics" && (
+          <button className="full" onClick={() => go("Simulation")}>
+            Edit collision polygon
+          </button>
+        )}
+        {page === "Variations" && (
+          <button className="full" onClick={() => go("Batch variations")}>
+            Generate a batch
+          </button>
+        )}
         {page === "Materials" && <Layers {...{ p, change, go, report }} />}
         {page === "Shape" && (
           <button

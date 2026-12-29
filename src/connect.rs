@@ -25,8 +25,7 @@ impl Session {
         if self.copies.len() >= 16 {
             return Err("All 16 slots are full. Restart the connection to clear them.".into());
         }
-        p.legacy = None;
-        p.studio.notes.clear();
+        p = crate::work::clean(&p);
         if serde_json::to_vec(&p).map_err(err)?.len() > 2_000_000 {
             return Err("Share a smaller project (up to 2 MB).".into());
         }

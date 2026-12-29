@@ -58,6 +58,38 @@ export function Collection({ p, change, go, report }: Tools) {
     });
     report("Changed base art. Custom layers and hand edits stay on top.");
   };
+  function generate() {
+    const ramp = catalog.colors[biome * 3][1] as number[];
+    const recipe = [
+      1, 8, 7, 11, 2, 12, 8, 6, 6, 8, 4, 9, 1, 3, 10, 3, 10, 12, 2, 11, 9, 10,
+      5, 4, 2, 8,
+    ][biome];
+    change({
+      preset: 12,
+      source: [],
+      ink: ramp[3],
+      ground: ramp[0],
+      studio: {
+        ...s,
+        effects: { ...s.effects, catalog: 0 },
+        work: {
+          ...s.work,
+          sequence: [],
+          values: {
+            ...s.work.values,
+            recipe,
+            accent: ramp[5],
+            scale: Math.max(2, Math.floor(p.size / 4)),
+            rough: 24,
+          },
+        },
+      },
+    });
+    go("Recipes");
+    report(
+      "Created a procedural surface. Adjust the recipe or undo to restore your base.",
+    );
+  }
   const apply = async () => {
     if (group === "colors") {
       change({ studio: { ...s, palette: catalog.colors[idx][1] as number[] } });
@@ -89,6 +121,13 @@ export function Collection({ p, change, go, report }: Tools) {
           ))}
         </select>
       </label>
+      <button className="full" onClick={generate}>
+        Generate this biome
+      </button>
+      <p>
+        Start with a procedural surface in this biome’s colors. Replaces the
+        source and motion strip.
+      </p>
       <div className="chips">
         <button aria-pressed={!kit} onClick={() => browse(false)}>
           Presets

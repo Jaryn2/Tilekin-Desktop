@@ -1,3 +1,4 @@
+import { Workspace, pages } from "./work";
 import { Junctions } from "./junction";
 import React, { useEffect, useState, useRef } from "react";
 import { api, color, type Project } from "./model";
@@ -55,6 +56,7 @@ export function Desk({
   jump,
   canUndo,
   canRedo,
+  livePanel,
   ...tools
 }: Tools & {
   page: string;
@@ -62,6 +64,7 @@ export function Desk({
   jump: (back: boolean) => void;
   canUndo: boolean;
   canRedo: boolean;
+  livePanel: React.ReactNode;
 }) {
   const { p, go, report } = tools,
     v = useSheet(p, report),
@@ -88,8 +91,12 @@ export function Desk({
             ))}
         </div>
       </div>
-      {!v || v.p.size !== p.size ? (
+      {page === "Live sync" ? (
+        livePanel
+      ) : !v || v.p.size !== p.size ? (
         <p>Rendering artwork…</p>
+      ) : pages.includes(page) ? (
+        <Workspace key={page} page={page} v={v} {...tools} />
       ) : (
         React.createElement(
           (

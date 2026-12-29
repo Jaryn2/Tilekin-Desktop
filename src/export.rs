@@ -20,6 +20,15 @@ pub const TARGETS: [&str; 11] = [
     "Universal",
 ];
 pub fn atomic(path: &Path, bytes: &[u8]) -> Res<()> {
+    if path.is_symlink() {
+        return Err("Use a direct file path.".into());
+    }
+    if path.is_file()
+        && path.metadata().map_err(err)?.len() == bytes.len() as u64
+        && fs::read(path).map_err(err)? == bytes
+    {
+        return Ok(());
+    }
     let mut t =
         tempfile::NamedTempFile::new_in(path.parent().unwrap_or(Path::new("."))).map_err(err)?;
     t.write_all(bytes).map_err(err)?;
@@ -148,6 +157,10 @@ pub fn export(p: &Project, root: &Path, targets: &[String]) -> Res<()> {
     meta.as_object_mut()
         .unwrap()
         .extend(timing.as_object().unwrap().clone());
+    let work = &p.studio.work;
+    meta["polygon"] = json!(work.polygon.iter().flatten().copied().collect::<Vec<_>>());
+    let s = &p.studio;
+    meta["world"] = json!({"season":work.num("season",0,0,3),"phaseLight":work.num("phaseLight",0,0,3),"clock":work.flag("clock"),"seasons":work.flag("seasons"),"dayLength":work.num("dayLength",60,4,300),"contact":work.flag("contact"),"duration":work.num("duration",800,100,5000),"repairTime":work.flag("repairTime"),"regrow":work.num("regrow",4,1,60),"frozen":work.flag("frozen"),"footprints":s.on("footprints"),"ripples":s.on("ripples"),"damageStages":s.get("damageStages").clamp(1,8),"destructible":s.on("destructible"),"ladder":s.on("ladder"),"oneWay":s.on("oneWay"),"movement":*s.effects.get("movement").unwrap_or(&100)as f32/100.,"friction":*s.effects.get("friction").unwrap_or(&40)as f32/100.,"damage":s.get("damage"),"footstep":s.footstep});
     let tiles:Vec<_>=(0..64u32).map(|k|json!({"id":k,"animation":seq.iter().map(|f|json!({"tileid":64*f+k,"duration":(1000./p.fps as f32).round() as u32})).collect::<Vec<_>>()})).collect();
     let map = json!({"version":"1.10","tiledversion":"1.10.2","type":"map","orientation":if p.view=="iso"{"isometric"}else{"orthogonal"},"renderorder":"right-down","infinite":false,"width":p.w,"height":p.h,"tilewidth":n,"tileheight":n,"nextobjectid":1,"nextlayerid":2,"layers":[{"id":1,"name":"Terrain","width":p.w,"height":p.h,"type":"tilelayer","opacity":1,"visible":true,"x":0,"y":0,"data":ids.iter().map(|v|v+1).collect::<Vec<_>>()}],"tilesets":[{"firstgid":1,"name":"Atlas","image":"Atlas.png","imagewidth":n*8,"imageheight":n*8*p.frames,"tilewidth":n,"tileheight":n,"margin":0,"spacing":0,"columns":8,"tilecount":64*p.frames,"tiles":tiles}]});
     for target in targets {
@@ -175,6 +188,14 @@ pub fn export(p: &Project, root: &Path, targets: &[String]) -> Res<()> {
         let note = match target.as_str() {
             "Unity" => {
                 save(
+                    "StudioWorld.cs",
+                    include_bytes!("../templates/StudioWorld.cs"),
+                )?;
+                save(
+                    "Editor/StudioAutoImport.cs",
+                    include_bytes!("../templates/StudioAutoImport.cs"),
+                )?;
+                save(
                     "StudioJunction.cs",
                     include_bytes!("../templates/StudioJunction.cs"),
                 )?;
@@ -186,7 +207,7 @@ pub fn export(p: &Project, root: &Path, targets: &[String]) -> Res<()> {
                     "Editor/StudioImport.cs",
                     include_bytes!("../templates/StudioImport.cs"),
                 )?;
-                "Copy the Unity folder under Assets. Install Unity 2D Tilemap first. Select Terrain.json and use Assets > Tilekin Desktop > Build palette from Terrain.json. The brush at (0,2) connects terrain automatically. Transition brushes sit two cells above it. When rules are enabled the third slot uses your ordered custom rules. Use Build standard static palette for an independent folder of built-in Unity Tiles without rules or animation. To append, select Terrain.json and a palette prefab in another folder, then Assets > Tilekin Desktop > Append to selected palette. Rebuild after syncing. Keep only one copy of the scripts per project."
+                "Copy the Unity folder under Assets. Install Unity 2D Tilemap and 2D Sprite first. Select Terrain.json and use Assets > Tilekin Desktop > Build palette from Terrain.json. The brush at (0,2) connects terrain automatically. Transition brushes sit two cells above it. When rules are enabled the third slot uses your ordered custom rules. Use Build standard static palette for an independent folder of built-in Unity Tiles without rules or animation. To append, select Terrain.json and a palette prefab in another folder, then Assets > Tilekin Desktop > Append to selected palette. For contact playback and time changes add StudioWorld to the Tilemap, assign Brush.asset and optionally a tracked Transform. Step, Hit and Repair accept tile coordinates. For live updates select Terrain.json and enable Automatically rebuild this export for this editor session. Keep only one copy of the scripts per project."
             }
             "Godot" => {
                 let mut g = RgbaImage::new(8 * n, 8 * n * seq.len() as u32);
@@ -326,6 +347,18 @@ pub fn export(p: &Project, root: &Path, targets: &[String]) -> Res<()> {
                 "Open Map.tmj with Tiled. Tiles.aseprite contains one editable atlas layer. Loose sprites are numbered by cell and frame."
             }
         };
+        if target == "Unity" {
+            use std::hash::{Hash, Hasher};
+            let mut marker = std::collections::hash_map::DefaultHasher::new();
+            raw.hash(&mut marker);
+            meta.to_string().hash(&mut marker);
+            save(
+                "StudioSync.json",
+                json!({"revision":marker.finish().to_string()})
+                    .to_string()
+                    .as_bytes(),
+            )?;
+        }
         save("README.txt",format!("Tilekin Studio / {target}\n{}\n{n} px tiles, {} frames, {} fps, {} by {} map.\n\n{note}\n\nAtlas.png uses 8 columns by 8 rows per frame. Terrain.json contains row-major zero-based IDs. Add 64 per animation frame. For isometric artwork check grid transforms in your engine. Keep edits outside generated files.",p.name,p.frames,p.fps,p.w,p.h).as_bytes())?;
     }
     Ok(())

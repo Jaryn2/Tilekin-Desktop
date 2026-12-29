@@ -7,12 +7,17 @@ mod automation;
 mod catalog;
 mod connect;
 mod core;
+mod delivery;
 mod edge;
 mod export;
+mod forge;
 mod junction;
+mod maps;
 mod motion;
 mod studio;
 mod style;
+mod work;
+mod world;
 use crate::core::*;
 use serde_json::{json, Value};
 use std::{
@@ -72,10 +77,14 @@ fn safe(s: &str) -> String {
 }
 fn db(path: &Path, op: &str, a: &Value) -> Res<Value> {
     fs::create_dir_all(path).map_err(err)?;
-    let mut conn = rusqlite::Connection::open(path.join("Studio2.sqlite3")).map_err(err)?;
+    let mut conn = rusqlite::Connection::open(path.join("Studio3.sqlite3")).map_err(err)?;
     conn.busy_timeout(std::time::Duration::from_secs(4))
         .map_err(err)?;
-    let previous = path.join("Library.sqlite3");
+    let previous = if path.join("Studio2.sqlite3").is_file() {
+        path.join("Studio2.sqlite3")
+    } else {
+        path.join("Library.sqlite3")
+    };
     if conn
         .query_row("PRAGMA user_version", [], |row| row.get::<_, i32>(0))
         .map_err(err)?
@@ -164,6 +173,55 @@ async fn action(app: tauri::AppHandle, op: String, args: Value) -> Res<Value> {
     let conn = app.state::<connect::Connection>();
     let live = conn.0.lock().map_err(err)?.clone();
     match op.as_str() {
+        "exchange" => {
+            let path = app.path().app_data_dir().map_err(err)?;
+            let mut action = args["action"].as_str().unwrap_or("list").to_owned();
+            let mut args = args;
+            if action == "import" {
+                let Some(f) = rfd::AsyncFileDialog::new()
+                    .add_filter("Tilekin pack", &["tilepack", "tilekin"])
+                    .pick_file()
+                    .await
+                else {
+                    return Ok(Value::Null);
+                };
+                args["project"] = serde_json::from_slice(&read(f.path())?).map_err(err)?;
+                action = "install".into();
+            }
+            tauri::async_runtime::spawn_blocking(move || delivery::library(&path, &action, &args))
+                .await
+                .map_err(err)?
+        }
+        "deliver" => {
+            let p = project()?;
+            let kind = args["kind"].as_str().unwrap_or("").to_owned();
+            let Some(parent) = rfd::AsyncFileDialog::new()
+                .set_title("Choose a folder for a fresh delivery")
+                .pick_folder()
+                .await
+            else {
+                return Ok(Value::Null);
+            };
+            let title = if kind == "pack" {
+                p.studio.work.meta.get("pack").unwrap_or(&p.name)
+            } else {
+                &p.name
+            };
+            let path = parent
+                .path()
+                .join(format!("{} - {}", safe(title), safe(&kind)));
+            tauri::async_runtime::spawn_blocking(move || {
+                delivery::write(&p, &kind, &path)?;
+                Ok(json!(path))
+            })
+            .await
+            .map_err(err)?
+        }
+        "region" | "building" | "lights" | "batch" | "reference" => {
+            tauri::async_runtime::spawn_blocking(move || automation::operation(&op, args))
+                .await
+                .map_err(err)?
+        }
         "connect" => connect::start(&conn),
         "disconnect" => {
             let mut s = live.lock().map_err(err)?;
@@ -244,7 +302,7 @@ async fn action(app: tauri::AppHandle, op: String, args: Value) -> Res<Value> {
             if v["style"].is_object() {
                 return Err("Import style files in Workshop → Styles → Import style.".into());
             }
-            let current = v["schema"] == 2;
+            let current = v["schema"] == 3;
             let p = Project::read(v)?;
             let mut d = state.lock().map_err(err)?;
             d.file = if current && f.path().extension().is_some_and(|e| e == "tilekin") {
@@ -346,6 +404,19 @@ async fn action(app: tauri::AppHandle, op: String, args: Value) -> Res<Value> {
             Ok(json!(path))
         }
         "export" | "sync" => {
+            static WRITER: std::sync::atomic::AtomicBool =
+                std::sync::atomic::AtomicBool::new(false);
+            use std::sync::atomic::Ordering;
+            struct Release;
+            impl Drop for Release {
+                fn drop(&mut self) {
+                    WRITER.store(false, Ordering::Release)
+                }
+            }
+            if WRITER.swap(true, Ordering::AcqRel) {
+                return Err("An export is still running. Try again after it finishes.".into());
+            }
+            let _writer = Release;
             let p = project()?;
             let targets: Vec<String> =
                 serde_json::from_value(args["targets"].clone()).map_err(err)?;
@@ -424,7 +495,7 @@ mod tests {
         drop(original);
         let bytes = fs::read(&file).unwrap();
         let recovered = db(dir.path(), "restore", &json!({"id":0})).unwrap();
-        assert_eq!(recovered["schema"], 2);
+        assert_eq!(recovered["schema"], 3);
         db(dir.path(), "draft", &json!({"project":recovered})).unwrap();
         assert_eq!(fs::read(&file).unwrap(), bytes);
     }

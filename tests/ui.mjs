@@ -38,9 +38,37 @@ try {
   });
   const errors = [];
   t.on("pageerror", (e) => errors.push(e.message));
+  let syncs = [],
+    library = [],
+    installed,
+    failSync = false;
   let draft,
     targets = [];
   await t.exposeFunction("bridge", (cmd, { op, args }) => {
+    if (op === "exchange") {
+      if (args.action === "install") {
+        installed = args.project;
+        library = [
+          {
+            id: 1,
+            name: installed.name,
+            author: installed.studio.work.meta.author,
+            tags: "sea, grass",
+            image: readFileSync("ui/thumb2.png").toString("base64"),
+            star: false,
+          },
+        ];
+      }
+      if (args.action === "get") return installed;
+      if (args.action === "star") library[0].star = !library[0].star;
+      if (args.action === "remove") library = [];
+      return library;
+    }
+    if (op === "sync") {
+      if (failSync) throw Error("Test write failed");
+      syncs.push(args);
+      return "test";
+    }
     if (op === "connection") return { active: false };
     if (op === "versions") return [];
     if (op === "draft") {
@@ -85,6 +113,79 @@ try {
     );
   }
   await t.setViewportSize({ width: 1340, height: 825 });
+  const waitForDraft = () => t.waitForTimeout(420);
+  const makerValue = async (label, v) =>
+    t.getByRole("slider", { name: label, exact: true }).fill(String(v));
+  const original = await t
+    .locator(".field canvas")
+    .evaluate((e) => e.toDataURL());
+  await click("Choose Cobble");
+  await click("Edge");
+  await click("Choose Stone kerb");
+  await click("Accent");
+  await click("Choose Glimmer");
+  await click("Base");
+  await click("Choose Lava");
+  await makerValue("Darkness", 27);
+  await makerValue("Edge width", 6);
+  await makerValue("Accents %", 100);
+  await makerValue("Roughness", 80);
+  await t.getByLabel("Surface stop 4").fill("#afc822");
+  await waitForDraft();
+  assert.notEqual(
+    original,
+    await t.locator(".field canvas").evaluate((e) => e.toDataURL()),
+  );
+  assert.equal(draft.studio.work.values.ink0stop3, 0xafc822);
+  const settings = draft.studio.work.values;
+  assert.deepEqual(
+    [0, 1, 2, 3].map((i) => settings["material" + i]),
+    [12, 3, 7, 20],
+  );
+  await click("Advanced");
+  await waitForDraft();
+  assert.deepEqual(draft.studio.work.values, settings);
+  await t.screenshot({ path: "../advanced-makers.png" });
+  await click("Lock Surface material");
+  assert.equal(
+    await t.getByLabel("Surface material", { exact: true }).isDisabled(),
+    true,
+  );
+  await click("Lock Surface material");
+  await click("Toggle Surface");
+  await waitForDraft();
+  assert.equal(draft.studio.work.values.hideSurface, 1);
+  await click("Toggle Surface");
+  await click("Base");
+  assert.equal(
+    await t.getByRole("slider", { name: "Darkness", exact: true }).inputValue(),
+    "27",
+  );
+  for (const tab of [
+    "Color",
+    "Style",
+    "Motion",
+    "Pixels",
+    "Build",
+    "Setup",
+    "Layers",
+  ]) {
+    await t
+      .locator(".sectionTabs")
+      .getByRole("button", { name: tab, exact: true })
+      .click();
+    await t.waitForTimeout(220);
+    assert.deepEqual(errors, []);
+  }
+  await click("Classic");
+  await click("Clover Cay");
+  await waitForDraft();
+  await t.screenshot({ path: "../classic-makers.png" });
+  await click("Advanced");
+  await waitForDraft();
+  await t.screenshot({ path: "../advanced-default.png" });
+  await click("Classic");
+  console.log("Shared editing and seven Advanced sections passed");
   await click("Frostfall");
   await click("Erase");
   await t.locator(".field canvas").click();
@@ -154,15 +255,22 @@ try {
   await t.waitForTimeout(150);
   await t.screenshot({ path: "../studio-iso-check.png" });
   await click("Classic");
-  await click("All 12");
+
   await click("Wild Honey");
   await click("Advanced");
   await t.locator("#view select").selectOption("terrain");
   await t.locator("#rules select").selectOption("0");
+  await click("Motion");
   await t.locator("#motion input[type=range]").first().fill("8");
   await click("Frame 8");
-  await click("Play");
-  await click("Pause");
+  await t
+    .locator(".stage")
+    .getByRole("button", { name: "Play", exact: true })
+    .click();
+  await t
+    .locator(".stage")
+    .getByRole("button", { name: "Pause", exact: true })
+    .click();
   for (const n of [8, 16, 24, 32, 48, 64]) {
     console.log("Tile size", n);
     await t.getByLabel("Tile size").selectOption(String(n));
@@ -172,7 +280,7 @@ try {
     );
   }
   await t.getByLabel("Tile size").selectOption("16");
-  for (let step = 1; step <= 28; step++) {
+  for (let step = 1; step <= 42; step++) {
     await click("Tutorials");
     await t
       .getByRole("dialog")
@@ -182,12 +290,28 @@ try {
     await t.waitForSelector(".teach");
     await click("End tutorial");
   }
+  await click("Tutorials");
+  await t.getByLabel("Find a tutorial").fill("water");
+  await t.locator(".routes button").click();
+  for (const id of [
+    "studio-Collection",
+    "motion",
+    "studio-Animation",
+    "studio-Motion",
+  ]) {
+    await t.locator('[id="' + id + '"].teach').waitFor();
+    await click(id === "studio-Motion" ? "Done" : "Next");
+  }
+  await click("Tutorials");
+  await t.getByText("Guided paths · 1 of 24 finished").click();
+  assert.equal(await t.locator(".routes button").count(), 24);
+  await t.keyboard.press("Escape");
   console.log("Tutorials passed");
   const select = async (page) => {
     await t
       .getByLabel("Workshop section", { exact: true })
       .selectOption({ label: page });
-    await t.locator("#studio-" + page).waitFor();
+    await t.locator('[id="studio-' + page + '"]').waitFor();
   };
   await click("Workshop");
   await select("Styles");
@@ -278,6 +402,137 @@ try {
   await t.keyboard.press("ArrowRight");
   await select("Library");
   await click("Save style");
+  const inside = (name) =>
+    t.locator(".desk").getByRole("button", { name, exact: true }).click();
+  const field = (name) =>
+    ["Tool", "Recipe", "Mode", "Wait after editing"].includes(name)
+      ? t.locator(".desk").getByRole("combobox", { name, exact: true })
+      : t.locator(".desk").getByLabel(name, { exact: true });
+  const settle = async () => {
+    await t.waitForTimeout(330);
+    assert.deepEqual(errors, []);
+  };
+  await select("Collection");
+  await click("Generate this biome");
+  await settle();
+  assert.ok(draft.studio.work.values.recipe > 0);
+  await select("World");
+  await t.locator(".worldMap img").waitFor();
+  await field("World seed").fill("245");
+  await field("Connect settlements").check();
+  await settle();
+  assert.equal(draft.studio.work.values.worldSeed, 245);
+  await select("Canvas");
+  await t.locator(".worldMap img").waitFor();
+  await field("Tool").selectOption("9");
+  await t.locator(".worldMap").click();
+  await field("Bookmark name").fill("Village");
+  await inside("Bookmark location");
+  await settle();
+  assert.equal(Object.values(draft.studio.work.terrain)[0], 9);
+  assert.deepEqual(draft.studio.work.bookmarks.Village, [0, 0]);
+  await select("Buildings");
+  await field("Floors").fill("5");
+  await settle();
+  assert.equal(draft.studio.work.values.floors, 5);
+  await select("Recipes");
+  await field("Recipe").selectOption("2");
+  await settle();
+  assert.equal(draft.studio.work.values.recipe, 2);
+  await select("Reference");
+  await field("Local reference").setInputFiles("ui/thumb2.png");
+  await inside("Apply palette only");
+  await settle();
+  assert.ok(draft.studio.palette.length > 0);
+  await select("Grades");
+  await inside("Add adjustment");
+  await field("Grade hue").fill("22");
+  await settle();
+  assert.equal(draft.studio.work.grades[0].hue, 22);
+  await select("Motion");
+  await inside("Add keyframe");
+  await inside("3");
+  await field("Shift X").fill("4");
+  await field("Mode").selectOption("1");
+  await t.locator(".maskEditor").click();
+  await settle();
+  assert.equal(draft.studio.work.keys[2][0], 4);
+  assert.ok(draft.studio.work.mask.includes(-1));
+  await field("Mode").selectOption("2");
+  const bytes = await t.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 32;
+    canvas.height = 16;
+    const g = canvas.getContext("2d");
+    g.fillStyle = "#ff0000";
+    g.fillRect(0, 0, 16, 16);
+    g.fillStyle = "#0000ff";
+    g.fillRect(16, 0, 16, 16);
+    return canvas.toDataURL().split(",")[1];
+  });
+  await field("Motion strip").setInputFiles({
+    name: "frames.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(bytes, "base64"),
+  });
+  await settle();
+  assert.deepEqual(
+    draft.studio.work.sequence.map((f) => f[0]),
+    [0xff0000, 0x0000ff],
+  );
+  await inside("Remove strip · 2");
+  await select("Simulation");
+  await inside("Right slope");
+  await inside("Apply polygon");
+  await settle();
+  assert.equal(draft.studio.work.polygon.length, 3);
+  await select("Lighting");
+  await inside("Normal");
+  await t.locator(".bench img").waitFor();
+  await select("Batch variations");
+  await inside("Look 2");
+  await inside("Apply selected look");
+  await select("Pack builder");
+  await field("Author").fill("Test artist");
+  await field("Include editable pack").check();
+  await settle();
+  assert.equal(draft.studio.work.meta.author, "Test artist");
+  await select("Exchange");
+  await inside("Save first pack");
+  await inside("Favorite");
+  await field("Favorites only").check();
+  await field("Search packs").fill("zzz");
+  await t.getByText(/No matches. Try clearing/).waitFor();
+  await field("Search packs").fill("artist");
+  await inside("Review");
+  await inside("Cancel");
+  await inside("Remove");
+  await inside("Confirm removal");
+  await t.getByText("Start a local library").waitFor();
+  await select("Live sync");
+  await inside("Refresh now");
+  await field("Wait after editing").selectOption("400");
+  await inside("Start live sync");
+  await select("World");
+  for (const value of [321, 432, 567])
+    await field("World seed").fill(String(value));
+  await t.waitForTimeout(750);
+  assert.equal(syncs.length, 2);
+  assert.equal(syncs[1].project.studio.work.values.worldSeed, 567);
+  await select("Live sync");
+  await inside("Pause live sync");
+  failSync = true;
+  await inside("Refresh now");
+  await t
+    .locator(".livePanel [role=status]")
+    .filter({ hasText: "Test write failed" })
+    .waitFor();
+  failSync = false;
+  await inside("Refresh now");
+  await settle();
+  assert.equal(syncs.length, 3);
+  console.log("Studio tools passed");
+
   await select("Settings");
   await t
     .getByRole("combobox", { name: "Theme", exact: true })
@@ -288,6 +543,20 @@ try {
       .getByRole("combobox", { name: "Theme", exact: true })
       .selectOption(theme);
     for (const section of [
+      "World",
+      "Canvas",
+      "Buildings",
+      "Recipes",
+      "Reference",
+      "Grades",
+      "Lighting",
+      "Batch variations",
+      "Motion",
+      "Simulation",
+      "Pack builder",
+      "Exchange",
+      "Unity transfer",
+      "Live sync",
       "Junctions",
       "Collection",
       "Pixels",
@@ -329,6 +598,20 @@ try {
         if (
           width === 1340 &&
           [
+            "World",
+            "Canvas",
+            "Buildings",
+            "Recipes",
+            "Reference",
+            "Grades",
+            "Lighting",
+            "Batch variations",
+            "Motion",
+            "Simulation",
+            "Pack builder",
+            "Exchange",
+            "Unity transfer",
+            "Live sync",
             "Junctions",
             "Pixels",
             "Rules",

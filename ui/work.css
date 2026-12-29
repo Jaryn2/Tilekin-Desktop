@@ -1,0 +1,274 @@
+.desk {
+  container-type: inline-size;
+}
+.bench {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(190px, 31%);
+  gap: 20px;
+  align-items: start;
+}
+.bench > * {
+  min-width: 0;
+}
+.benchArt {
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  z-index: 1;
+}
+.benchTools {
+  background: var(--pane);
+  padding: 16px;
+  border-radius: 12px;
+}
+.benchTools h2 {
+  margin-bottom: 12px;
+}
+.benchTools label,
+.benchArt label {
+  display: block;
+  margin-block: 10px;
+}
+.bench label.bar,
+.bench label.toggle {
+  display: flex;
+}
+.bench input:not([type="color"], [type="checkbox"]),
+.bench select,
+.bench textarea {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+}
+.bench output {
+  font-variant-numeric: tabular-nums;
+}
+.bench p,
+.desk > p {
+  margin-block: 10px;
+}
+.bench :is(img, canvas),
+.shelf img {
+  display: block;
+  object-fit: contain;
+  image-rendering: pixelated;
+  width: 100%;
+  min-width: 0;
+  max-height: 54vh;
+  outline: 1px solid oklch(1 0 0 / 0.1);
+  outline-offset: -1px;
+}
+:root[data-theme="light"] .bench img {
+  outline-color: oklch(0 0 0 / 0.1);
+}
+.labNav {
+  display: grid;
+  gap: 10px;
+  margin-block: 12px;
+}
+.labNav h3,
+.bench h3 {
+  color: var(--sub);
+  font-size: 12px;
+  margin: 10px 0 6px;
+}
+.labNav button {
+  background: none;
+  border: 1px solid transparent;
+  width: 100%;
+  justify-content: flex-start;
+  text-align: start;
+  min-height: 34px;
+}
+.labNav button[aria-pressed="true"] {
+  background: var(--pick);
+  border-color: var(--accent);
+  font-weight: 650;
+}
+.labNav summary,
+.desk summary {
+  cursor: pointer;
+  min-height: 32px;
+}
+.artboard {
+  display: grid;
+  align-items: center;
+  min-height: 240px;
+  padding: 20px;
+  border-radius: 10px;
+  background-color: var(--raised);
+  background-image:
+    linear-gradient(
+      45deg,
+      #80808018 25%,
+      transparent 25%,
+      transparent 75%,
+      #80808018 75%
+    ),
+    linear-gradient(
+      45deg,
+      #80808018 25%,
+      transparent 25%,
+      transparent 75%,
+      #80808018 75%
+    );
+  background-position:
+    0 0,
+    10px 10px;
+  background-size: 20px 20px;
+}
+.worldMap,
+.maskEditor {
+  margin-inline: auto;
+  position: relative;
+  touch-action: none;
+  cursor: crosshair;
+  aspect-ratio: 1;
+  width: min(100%, 52vh);
+}
+.worldMap i,
+.maskEditor i {
+  position: absolute;
+  pointer-events: none;
+  box-sizing: border-box;
+  box-shadow:
+    inset 0 0 0 1px white,
+    0 0 0 1px #101419;
+}
+.worldMap img,
+.maskEditor canvas {
+  height: 100%;
+  pointer-events: none;
+  max-height: none;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.legend span {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-inline-end: 5px;
+  border-radius: 2px;
+}
+.shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(122px, 100%), 1fr));
+  gap: 10px;
+}
+.shelf > button,
+.shelf > article {
+  padding: 10px;
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  background: var(--pane);
+  border-radius: 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.shelf button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.shelf img {
+  border-radius: 4px;
+}
+.bench :is(button, select, input),
+.labNav button {
+  min-height: 32px;
+}
+.bench input[type="checkbox"] {
+  min-height: initial;
+}
+.bench :is(button, input, select, textarea),
+.work select {
+  border: 1px solid #788698;
+}
+.bench :focus-visible,
+.labNav :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+:root[data-theme="light"] :is(.bench, .labNav) :focus-visible {
+  outline-color: #006144;
+}
+@media (hover: hover) {
+  .labNav button:hover,
+  .shelf > button:hover {
+    background: var(--raised);
+    border-color: var(--sub);
+  }
+}
+@container (max-width:570px) {
+  .bench {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .benchArt {
+    position: static;
+  }
+  .artboard {
+    min-height: 120px;
+  }
+}
+.poly {
+  aspect-ratio: 1;
+  vertical-align: middle;
+  display: block;
+  margin-inline: auto;
+  width: min(100%, 40vh);
+  cursor: crosshair;
+  image-rendering: pixelated;
+}
+.swatches {
+  display: flex;
+  min-height: 40px;
+  overflow: hidden;
+  border-radius: 6px;
+  margin: 12px 0;
+}
+.swatches span {
+  flex: 1;
+}
+.benchTools fieldset {
+  min-width: 0;
+  padding: 0;
+}
+.coverFrame {
+  width: min(100%, 44vh);
+  margin: 12px auto;
+  aspect-ratio: 1;
+  overflow: hidden;
+}
+.bench .coverFrame img {
+  height: auto;
+  width: 100%;
+  max-height: none;
+}
+.courses {
+  margin-block: 12px;
+}
+.courses summary {
+  cursor: pointer;
+  padding-block: 10px;
+  font-weight: 600;
+}
+.routes {
+  display: grid;
+  gap: 6px;
+}
+.routes button {
+  justify-content: space-between;
+  text-align: start;
+}
+.routes small {
+  color: var(--sub);
+  flex: none;
+}

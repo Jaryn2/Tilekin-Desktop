@@ -49,12 +49,12 @@ pub struct Project {
 impl Default for Project {
     fn default() -> Self {
         Self {
-            schema: 2,
+            schema: 3,
             studio: Default::default(),
             name: "Clover Cay".into(),
             preset: 0,
             size: 16,
-            seed: 104,
+            seed: 72,
             view: "terrain".into(),
             w: 12,
             h: 9,
@@ -145,7 +145,7 @@ pub fn shift(mut c: Rgba<u8>, v: i32) -> Rgba<u8> {
     }
     c
 }
-fn grade(mut c: Rgba<u8>, p: &Project) -> Rgba<u8> {
+pub fn grade(mut c: Rgba<u8>, p: &Project) -> Rgba<u8> {
     if p.hue == 0 && p.saturation == 0 && p.contrast == 0 && p.brightness == 0 {
         return c;
     }
@@ -165,7 +165,7 @@ fn grade(mut c: Rgba<u8>, p: &Project) -> Rgba<u8> {
 }
 impl Project {
     pub fn validate(&self) -> Res<()> {
-        if self.schema != 2 {
+        if self.schema != 3 {
             return Err("This project requires a different Tilekin version.".into());
         }
         if self.name.trim().is_empty()
@@ -245,7 +245,11 @@ impl Project {
                 .saturating_sub(num("darkness", 0))
                 .clamp(-100, 100) as i32;
             if let Ok(cells) = serde_json::from_value::<Vec<bool>>(v["map"]["paint"].clone()) {
-                if cells.len() == 108 {
+                let w = v["map"]["width"].as_u64().unwrap_or(12) as usize;
+                let h = v["map"]["height"].as_u64().unwrap_or(9) as usize;
+                if (1..=128).contains(&w) && (1..=128).contains(&h) && cells.len() == w * h {
+                    p.w = w;
+                    p.h = h;
                     p.cells = cells
                 }
             }
@@ -280,6 +284,9 @@ impl Project {
                 p.studio.effects.insert("legacyEdge".into(), 1);
             }
             p.schema = 2;
+        }
+        if p.schema == 2 {
+            p.schema = 3;
         }
         p.validate()?;
         Ok(p)
@@ -335,8 +342,13 @@ impl Project {
     pub fn atlas(&self) -> RgbaImage {
         let n = self.size;
         let ms = masks();
-        let custom = self.preset == 12 || !self.source.is_empty();
-        let edge = (custom && !self.studio.on("legacyEdge"))
+        let work = &self.studio.work;
+        let recipe = crate::work::Recipe::new(self);
+        let custom = self.preset == 12
+            || !self.source.is_empty()
+            || !work.sequence.is_empty()
+            || work.flag("recipe");
+        let edge = ((custom || self.studio.on("road")) && !self.studio.on("legacyEdge"))
             .then(|| crate::edge::Edge::new(self, &self.studio));
         let id = if custom {
             0
@@ -345,7 +357,9 @@ impl Project {
         };
         let native_iso = id != 0 && id <= 104 && id.is_multiple_of(4);
         let native_platform = id <= 104 && id % 4 == 3;
-        let img = if id != 0 {
+        let img = if !custom && id == 0 && work.flag("classic") {
+            crate::forge::atlas(self)
+        } else if id != 0 {
             crate::catalog::atlas(id)
         } else {
             image::load_from_memory(ART[self.preset.min(11)])
@@ -397,7 +411,14 @@ impl Project {
                             pixel(56 + k % 8)
                         };
                         let mut c = if custom {
-                            if self.source.is_empty() {
+                            if !work.sequence.is_empty() {
+                                color(
+                                    work.sequence[f as usize % work.sequence.len()]
+                                        [(x + y * n) as usize],
+                                )
+                            } else if work.flag("recipe") {
+                                recipe.paint(x, y, k, f)
+                            } else if self.source.is_empty() {
                                 shift(
                                     color(self.ink),
                                     ((rnd % 5) as i32 - 2) * 5
@@ -461,6 +482,7 @@ impl Project {
                             }
                             if self.transparent
                                 && !custom
+                                && !work.flag("classic")
                                 && pixel(k) == pixel(56 + k % 8)
                                 && d <= n / 4
                             {
@@ -479,6 +501,7 @@ impl Project {
             }
         }
         self.finish(&mut out);
+        work.finish(self, &mut out);
         out
     }
     pub fn preview(&self) -> Value {

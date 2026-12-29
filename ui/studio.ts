@@ -1,6 +1,11 @@
 import { api, type Project, type Preview } from "./model";
 import { useEffect, useState } from "react";
 export type Layer = {
+  rise?: number;
+  mask?: number[];
+  turn?: number;
+  flip?: boolean;
+  zone?: number;
   name: string;
   kind: number;
   blend: number;
@@ -23,6 +28,7 @@ export type Rule = {
   collision: number;
 };
 export type Studio = {
+  work: import("./work").Work;
   junction: import("./junction").Junction;
   look: import("./style-editor").Art | null;
   effects: Record<string, number>;
@@ -67,6 +73,20 @@ export const sections = [
   "Quality",
   "Playtest",
   "Settings",
+  "World",
+  "Canvas",
+  "Buildings",
+  "Recipes",
+  "Reference",
+  "Grades",
+  "Lighting",
+  "Batch variations",
+  "Motion",
+  "Simulation",
+  "Pack builder",
+  "Exchange",
+  "Unity transfer",
+  "Live sync",
 ];
 export const kinds = [
   "Background",
@@ -248,6 +268,12 @@ export function retime(p: Project, ids: number[]): Partial<Project> {
     studio: {
       ...s,
       edits,
+      work: {
+        ...s.work,
+        keys: Object.fromEntries(
+          ids.flatMap((i, j) => (s.work.keys[i] ? [[j, s.work.keys[i]]] : [])),
+        ),
+      },
       order: ids.map((i) => s.order[i] ?? i),
       holds: ids.map((i) => s.holds[i] ?? 1),
     },
@@ -266,6 +292,12 @@ export function resizeStudio(p: Project, n: number) {
       : [];
   return {
     ...p.studio,
+    work: {
+      ...p.studio.work,
+      mask: resample(p.studio.work.mask),
+      sequence: p.studio.work.sequence.map(resample),
+      links: p.studio.work.links.map(resample),
+    },
     junction: {
       ...p.studio.junction,
       surfaces: p.studio.junction.surfaces.map(resample),
@@ -273,7 +305,11 @@ export function resizeStudio(p: Project, n: number) {
     edits: Object.fromEntries(
       Object.entries(p.studio.edits).map(([k, a]) => [k, resample(a)]),
     ),
-    layers: p.studio.layers.map((l) => ({ ...l, art: resample(l.art) })),
+    layers: p.studio.layers.map((l) => ({
+      ...l,
+      art: resample(l.art),
+      mask: resample(l.mask ?? []),
+    })),
   };
 }
 export function flood<T>(a: T[], i: number, w: number, v: T) {

@@ -1,8 +1,12 @@
-# Tilekin Studio 0.2.0 preview
+# Tilekin Studio 0.3.0 preview
 
 Standalone Rust and Tauri desktop editor with a React and TypeScript interface. It runs without a game engine. The Unity package remains a separate product. Studio never discovers, updates or installs into existing game projects automatically.
 
-[Read the preview guide and verification notes](STUDIO-PREVIEW.md) · [Open the Tidepool Trail project](Samples/Tidepool%20Trail.tilekin)
+[0.3 guide and verification](PREVIEW-03.md) · [Permanent feature checklist](FEATURES.md) · [Try Ember Quay](Samples/Ember%20Quay.tilekin) · [Plan](PLAN-03.md)
+
+![Classic editor with editable material layers](docs/classic03.png)
+
+![Advanced editor with the same terrain and settings](docs/advanced03.png)
 
 ![Workshop transition brushes and editable test grid](docs/junctions.png)
 
@@ -42,12 +46,12 @@ Open Tilekin Studio from the applications menu or run `tilekin-studio` as your r
 
 ## Make your first tileset
 
-1. Start in Classic and pick a terrain. Click the book icon for 28 guided lessons.
+1. Start in Classic and pick a terrain. Click the book icon for 42 lessons and 24 guided paths.
 2. Try Hollow in Test map. Paint with the pencil or erase a few squares. Arrow keys and Space work on the focused canvas. Switch to Atlas to see all 64 cells.
 3. In Advanced, choose a game type and a rule mode. Four neighbors use sides. Eight include diagonals. Off keeps fill variants.
 4. Select Draw to import a PNG or paint one tile. Choose the tile size first. Studio uses nearest-neighbor scaling, handles alpha as a cutout and derives borders from that source. Switching presets replaces source artwork. Undo restores it.
 5. In Workshop, adjust the outline, rim light, shading or grain. The seed changes variation placement. Color swatches represent frequent colors from frame one.
-6. Set 1–16 frames and 1–60 fps in Advanced. Use random starts or speed variation. Pause and click a frame to inspect all cells together. With reduced motion active, press Play to start.
+6. Set 1–16 frames and 1–60 fps in Advanced → Motion. Use random starts or speed variation. Pause and click a frame to inspect all cells together. With reduced motion active, press Play to start.
 7. Use Ctrl+S to save your editable project or Ctrl+Shift+S to save a copy. Ctrl+Z undoes an edit and Ctrl+Shift+Z redoes it. On Mac, use Command in place of Ctrl. Use the history icon to save named versions, compare them or reuse their color settings.
 8. Select Export, choose one or more targets and pick a parent folder. Each target gets a README with setup instructions. Generated files in the same export folder are replaced on subsequent exports. Keep your own changes elsewhere. Use a fresh folder when reducing frame count if you need an exact loose-sprite inventory.
 9. Enable Refresh exports on Save to update generated assets after saving the current document. This selection lasts for this session. Import the updated files in the target editor as needed.
@@ -120,6 +124,8 @@ export STUDIO="$PWD/target/release/tilekin-studio"
 export CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 python3 tests/protocol.py "$STUDIO"
 python3 tests/files.py "$STUDIO"
+python3 tests/features.py "$STUDIO"
+python3 scripts/checklist.py --check
 cargo test --release --locked mcp_loopback -- --ignored
 node tests/ui.mjs
 "$STUDIO" export "Samples/Clover Cay.tilekin" QA
@@ -128,6 +134,12 @@ node tests/adapters.mjs QA
 
 The file checks need Pillow and pytiled-parser. The UI harness supplies file-dialog stubs, sends rendering and proposal requests to Rust, and needs Chrome. To test the Phaser 3 scene, run tests/phaser.mjs with Node, the path to phaser.js and the path to QA/Phaser. The optional ignored Rust test codex_preview sends a real synthetic request to the signed-in account. See VERIFICATION.md for the checks performed and the remaining limits.
 
+
+### Desktop 0.3 verification
+
+The feature list shown in Workshop also drives FEATURES.md. Regenerate with python3 scripts/checklist.py. CI checks for drift. To regenerate the material thumbnails after changing the Classic renderer, run cargo test --release generate_picker -- --ignored before building the interface.
+
+The CLI accepts `tilekin-studio deliver PROJECT KIND NEW_FOLDER`. Use pack, share, world, building, variants, lights or unity for KIND. For disposable Unity projects, use tests/SyncTest.cs without -quit and tests/WorldTest.cs followed by tests/ReloadCheck.cs in a new editor session. Use tests/ImportTest.cs separately with the Tilekin Unity runtime. Set TILEKIN_TRANSFER_TEST to the absolute transfer directory. The test writes RGBA output beside both input files.
 
 ### Preview fixtures
 

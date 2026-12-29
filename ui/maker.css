@@ -1,0 +1,485 @@
+#root main.maker,
+#root:has(.desk) main.maker {
+  display: grid;
+  grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px;
+  background: var(--bg);
+  overflow: auto;
+}
+.maker .controlPane,
+.paintPane {
+  background: var(--pane);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  min-width: 0;
+  overflow: auto;
+  padding: 12px 15px;
+  container-type: inline-size;
+}
+.paintPane {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.maker .makerTitle {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin: 10px 0 6px;
+  min-height: 24px;
+}
+.makerTitle:first-child {
+  margin-top: 0;
+}
+.maker .makerTitle h2 {
+  font-size: 12px;
+  color: #ffcf8a;
+  text-transform: uppercase;
+  letter-spacing: 0.045em;
+  line-height: 1.3;
+}
+:root[data-theme="light"] .maker .makerTitle h2 {
+  color: #8b5105;
+}
+.maker :is(button, select) {
+  font-size: 12px;
+  min-height: 29px;
+  padding: 5px 8px;
+  border-radius: 5px;
+}
+.maker
+  :is(
+    .makerTabs,
+    .twins,
+    .makerRow,
+    .miniSets,
+    .layerLine,
+    .stops,
+    .textureGrid,
+    .inkShelf
+  ) {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  align-items: center;
+}
+.maker .makerTabs {
+  grid-template-columns: repeat(auto-fit, minmax(65px, 1fr));
+}
+.maker .sectionTabs {
+  position: sticky;
+  top: -12px;
+  z-index: 4;
+  background: var(--pane);
+  padding-block: 8px;
+  margin-top: -8px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 10px;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.maker .sectionTabs button {
+  padding-inline: 2px;
+}
+.maker .makerRow {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.maker label {
+  margin: 4px 0;
+  font-size: 12px;
+  min-width: 0;
+}
+.maker :is(input, select) {
+  min-height: 26px;
+  margin: 2px 0;
+}
+.maker .twins {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 18px;
+}
+.maker .miniSets {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.maker .miniSets button {
+  padding: 2px;
+  gap: 0;
+  background: var(--bg);
+  height: clamp(36px, 5.7vh, 66px);
+  min-height: 35px;
+}
+.maker .miniSets img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.miniSets i {
+  flex: 1;
+  height: 100%;
+}
+.maker .miniSets button[aria-pressed="true"],
+.maker .textureGrid button[aria-pressed="true"] {
+  border-color: var(--accent);
+  box-shadow: inset 0 -3px var(--accent);
+  background: var(--pick);
+}
+.maker .stage {
+  flex: 1;
+  padding: 0;
+  min-height: 300px;
+  gap: 6px;
+}
+.maker .field {
+  margin: 0;
+  border-radius: 5px;
+  overflow: hidden;
+  min-height: 150px;
+  padding: 0;
+}
+.maker .field canvas {
+  width: 100% !important;
+  max-height: 100%;
+  object-fit: contain;
+}
+.maker .stage .bar,
+.maker .line,
+.maker .chips {
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.maker .timeline {
+  margin: 0;
+  padding: 5px 0 0;
+  background: transparent;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px;
+  align-items: center;
+}
+.maker .timeline .chips,
+.maker .layouts {
+  margin: 0;
+}
+.maker .strip {
+  grid-column: 1/-1;
+  gap: 5px;
+  padding: 1px;
+}
+.maker .strip button {
+  min-width: 44px;
+  flex: 1;
+  padding: 2px;
+  flex-direction: row;
+  gap: 4px;
+}
+.maker .strip canvas {
+  height: 18px;
+  width: 30px;
+}
+.maker .stage .sub {
+  font-size: 11px;
+}
+.maker .stage .swatches {
+  height: 15px;
+  min-height: 0;
+  margin: 0;
+}
+.maker .makerActions button {
+  font-size: 13px;
+  min-height: 36px;
+}
+.maker .textureGrid {
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 5px;
+}
+.maker .textureGrid button {
+  background: var(--bg);
+  padding: 3px;
+  min-height: 30px;
+}
+.maker .textureGrid span {
+  display: block;
+  width: min(100%, 44px);
+  aspect-ratio: 1;
+  background-size: 100% auto;
+  image-rendering: pixelated;
+}
+.maker .layerLine {
+  grid-template-columns: 38px 76px minmax(88px, 1fr) minmax(108px, 1.2fr) auto;
+  margin-block: 3px;
+  padding: 3px 4px;
+  min-height: 35px;
+  border-radius: 6px;
+}
+.maker .layerLine[data-current="true"] {
+  background: var(--pick);
+}
+.maker .layerLine small {
+  text-align: center;
+}
+.maker .layerLine button {
+  padding-inline: 3px;
+}
+.maker .layerLine select {
+  margin: 0;
+}
+.maker .stops {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 2px;
+}
+.maker .stops input {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  width: 100%;
+  height: 27px;
+  min-height: 24px;
+  border-radius: 3px;
+  background: none;
+  appearance: none;
+}
+.maker .stops input::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.maker .stops input::-webkit-color-swatch {
+  border: 1px solid #fff2;
+  border-radius: 3px;
+}
+.maker .inkShelf {
+  grid-template-columns: repeat(18, minmax(0, 1fr));
+  gap: 2px;
+  margin-bottom: 5px;
+}
+.maker .inkShelf button {
+  padding: 0;
+  min-height: 24px;
+  border-radius: 3px;
+}
+.maker .meter {
+  display: grid;
+  align-items: center;
+  gap: 6px;
+  grid-template-columns: 84px minmax(0, 1fr) 34px;
+  margin: 0;
+  min-height: 27px;
+}
+.maker .meter output {
+  text-align: end;
+}
+.maker .meter input {
+  min-height: 19px;
+  margin: 0;
+}
+.maker .desk {
+  padding: 8px 0;
+  overflow: visible;
+  zoom: 1;
+}
+.maker .desk > .bar {
+  position: static;
+  flex-wrap: wrap;
+}
+.maker .desk > .bar > .chips {
+  display: none;
+}
+.maker .controlPane .workBody {
+  padding-inline: 0;
+}
+.maker summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin: 12px 0;
+  padding: 8px 0;
+  border-block-start: 1px solid var(--border);
+}
+.maker :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@container (max-width:485px) {
+  .maker .sectionTabs {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .maker .twins {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+  }
+  .maker .layerLine {
+    grid-template-columns: 32px 62px minmax(0, 1fr) auto;
+  }
+  .maker .stops {
+    grid-row: 2;
+    grid-column: 2/-1;
+  }
+  .maker .textureGrid {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+  .maker .timeline {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .maker .makerRow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .maker .makerRow label:last-child {
+    grid-column: 1/-1;
+  }
+  .maker .inkShelf {
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+  }
+  .maker .stage {
+    min-height: 365px;
+  }
+  .maker .miniSets:has(button:not(:has(img, i))) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 740px) {
+  #root main.maker,
+  #root:has(.desk) main.maker {
+    display: flex;
+    flex-direction: column;
+    padding: 6px;
+    gap: 8px;
+  }
+  .maker .controlPane,
+  .maker .paintPane {
+    flex: none;
+    padding: 10px;
+    overflow: visible;
+    max-height: none;
+  }
+  .maker .field {
+    height: clamp(170px, 44vw, 300px);
+  }
+  .maker .stage {
+    min-height: 0;
+  }
+}
+.maker .layouts {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.maker .layouts button {
+  padding-inline: 2px;
+}
+.maker .stage > .sub {
+  display: none;
+}
+.maker .stage .timeline {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: none;
+}
+.maker .timeline > .bar {
+  order: -1;
+}
+.maker .timeline > .bar label,
+.maker .timeline > .bar b {
+  display: none;
+}
+.maker .strip {
+  flex: 1;
+}
+.maker .timeline .mapTools {
+  flex-shrink: 0;
+}
+.maker .strip button {
+  min-width: 41px;
+}
+.maker .strip canvas {
+  width: 22px;
+}
+.maker .makerTitle:first-child {
+  margin-block: 0 4px;
+}
+.maker .paintPane {
+  gap: 6px;
+}
+.maker .paintPane .makerTitle {
+  margin-bottom: 0;
+}
+.maker .paintPane .stage {
+  min-height: 340px;
+}
+.maker .miniSets {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.maker .miniSets:has(button:not(:has(img, i))) {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@container (max-width:470px) {
+  .maker .stage .timeline {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .maker .timeline .mapTools {
+    justify-content: flex-end;
+  }
+  .maker .timeline .mapTools button {
+    padding-inline: 5px;
+  }
+  .maker .layouts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .maker .miniSets:has(button:not(:has(img, i))) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.maker .layouts button:last-child {
+  grid-column: auto;
+}
+.maker .paintPane .stage {
+  min-height: 310px;
+}
+.maker .layerActions {
+  display: flex;
+  gap: 3px;
+}
+.maker .layerActions svg {
+  width: 14px;
+  height: 14px;
+}
+.maker .layerActions button {
+  min-width: 28px;
+}
+.maker .layerLine input:disabled {
+  opacity: 0.68;
+}
+.maker .miniSets button:has(i) {
+  display: flex;
+}
+.maker .controlPane > .makerTitle:not(:first-child) {
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+@container (max-width:485px) {
+  .maker .layerActions {
+    grid-row: 1;
+    grid-column: 4;
+  }
+  .maker .layerLine .stops {
+    grid-row: 2;
+  }
+}
+@container (max-width:340px) {
+  .maker .layerLine {
+    grid-template-columns: 30px 58px minmax(0, 1fr);
+  }
+  .maker .layerActions {
+    grid-column: 1/2;
+    grid-row: 2;
+  }
+  .maker .layerActions button:last-child {
+    display: none;
+  }
+  .maker .sectionTabs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

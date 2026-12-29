@@ -1,3 +1,5 @@
+using UnityEditor.U2D.Sprites;
+using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Tilemaps;
@@ -17,6 +19,8 @@ namespace TilekinDesktop {
             public bool freeze, fixedFill, only, diagonal, separate, useHollow;
             public StudioCondition[] custom;
             public Transitions junction;
+            public WorldSettings world;
+            public float[] polygon;
         }
         [MenuItem("Assets/Tilekin Desktop/Build palette from Terrain.json")]
         static void Run() { Build(AssetDatabase.GetAssetPath(Selection.activeObject)); }
@@ -46,6 +50,42 @@ namespace TilekinDesktop {
         static void Standard() { BuildStandard(AssetDatabase.GetAssetPath(Selection.activeObject)); }
         public static void Build(string path) { Create(path,false); }
         public static string BuildStandard(string path) { return Create(path,true); }
+        static Sprite[] Slice(string image,Data d) {
+            var ti=(TextureImporter)AssetImporter.GetAtPath(image);
+            if(!ti||d.frames<1||d.frames>16||d.size<8||d.size>64)throw new System.ArgumentException("Invalid Tilekin atlas.");
+            ti.textureType=TextureImporterType.Sprite;ti.spriteImportMode=SpriteImportMode.Multiple;
+            ti.spritePixelsPerUnit=d.size;ti.textureCompression=TextureImporterCompression.Uncompressed;
+            ti.filterMode=FilterMode.Point;ti.mipmapEnabled=false;ti.npotScale=TextureImporterNPOTScale.None;
+            ti.maxTextureSize=8192;
+            var factories=new SpriteDataProviderFactories();factories.Init();
+            var provider=factories.GetSpriteEditorDataProviderFromObject(ti);provider.InitSpriteEditorDataProvider();
+            var old=provider.GetSpriteRects().GroupBy(r=>r.name).ToDictionary(g=>g.Key,g=>g.First().spriteID);
+            var rects=new List<SpriteRect>();
+            for(int i=0;i<64*d.frames;i++){
+                string name="Tile"+i;
+                var rect=new SpriteRect{name=name,spriteID=old.TryGetValue(name,out var id)?id:GUID.Generate(),
+                   rect=new Rect(i%8*d.size,(8*d.frames-1-i/8)*d.size,d.size,d.size),
+                   alignment=SpriteAlignment.Center,pivot=Vector2.one*.5f};
+                rects.Add(rect);
+            }
+            provider.SetSpriteRects(rects.ToArray());
+            provider.GetDataProvider<ISpriteNameFileIdDataProvider>().SetNameFileIdPairs(rects.Select(r=>new SpriteNameFileIdPair(r.name,r.spriteID)));
+            var physics=provider.GetDataProvider<ISpritePhysicsOutlineDataProvider>();
+            var paths=new List<Vector2[]>();
+            if(d.polygon!=null&&d.polygon.Length>=6&&d.polygon.Length<=64&&d.polygon.Length%2==0){
+                var points=new Vector2[d.polygon.Length/2];
+                for(int i=0;i<points.Length;i++)points[i]=new Vector2(d.polygon[2*i]-.5f,d.polygon[2*i+1]-.5f)*d.size;
+                paths.Add(points);
+            }
+            for(int i=0;i<rects.Count;i++){
+                int k=i%64;
+                bool inherit=d.shapes==null||k>=d.shapes.Length||d.shapes[k]==0;
+                physics.SetOutlines(rects[i].spriteID,k<56&&inherit?paths:new List<Vector2[]>());
+            }
+            provider.Apply();ti.SaveAndReimport();
+            var sprites=AssetDatabase.LoadAllAssetsAtPath(image).OfType<Sprite>().ToDictionary(s=>s.name);
+            return rects.Select(r=>sprites[r.name]).ToArray();
+        }
         static string Create(string path,bool standard) {
             if(!path.EndsWith("/Terrain.json")) throw new System.ArgumentException("Select Terrain.json first.");
             string dir=Path.GetDirectoryName(path).Replace('\\','/')+"/";
@@ -59,12 +99,7 @@ namespace TilekinDesktop {
                 if(!AssetDatabase.CopyAsset(image,dir+"Atlas.png"))throw new IOException("Could not copy Atlas.png.");
                 image=dir+"Atlas.png";
             }
-            var ti=(TextureImporter)AssetImporter.GetAtPath(image);
-            ti.textureType=TextureImporterType.Default;ti.textureCompression=TextureImporterCompression.Uncompressed;
-            ti.filterMode=FilterMode.Point;ti.mipmapEnabled=false;ti.npotScale=TextureImporterNPOTScale.None;
-            ti.maxTextureSize=8192;ti.SaveAndReimport();
-            var tex=AssetDatabase.LoadAssetAtPath<Texture2D>(image);
-            var sprites=new Sprite[64*d.frames];
+            var sprites=Slice(image,d);
             var root=new GameObject("Studio Palette",typeof(Grid));
             if(d.view=="iso") root.GetComponent<Grid>().cellLayout=GridLayout.CellLayout.Isometric;
             var child=new GameObject("Terrain",typeof(Tilemap),typeof(TilemapRenderer));
@@ -77,9 +112,7 @@ namespace TilekinDesktop {
                         var tile=ScriptableObject.CreateInstance<Tile>();
                         AssetDatabase.CreateAsset(tile,asset);
                         int frame=d.timeline?.Length>0?d.timeline[0]:0;
-                        var sprite=Sprite.Create(tex,new Rect(k%8*d.size,tex.height-(k/8+1+8*frame)*d.size,d.size,d.size),new Vector2(.5f,.5f),d.size,0,SpriteMeshType.FullRect);
-                        sprite.name="Tile"+k;AssetDatabase.AddObjectToAsset(sprite,tile);
-                        tile.sprite=sprite;
+                        tile.sprite=sprites[frame*64+k];
                         int shape=d.shapes!=null&&k<d.shapes.Length?d.shapes[k]:0;
                         int mode=shape==0?(k<56?d.collision:0):shape-1;
                         tile.colliderType=mode==2?Tile.ColliderType.Sprite:mode==1?Tile.ColliderType.Grid:Tile.ColliderType.None;
@@ -91,13 +124,9 @@ namespace TilekinDesktop {
                     if(!t) { t=ScriptableObject.CreateInstance<StudioTerrain>(); AssetDatabase.CreateAsset(t,asset); }
                     if(k<0) {
                         foreach(var s in AssetDatabase.LoadAllAssetsAtPath(asset).OfType<Sprite>()) Object.DestroyImmediate(s,true);
-                        for(int i=0;i<sprites.Length;i++) {
-                            var s=Sprite.Create(tex,new Rect(i%8*d.size,tex.height-(i/8+1)*d.size,d.size,d.size),new Vector2(.5f,.5f),d.size,0,SpriteMeshType.FullRect);
-                            s.name="Tile"+i;AssetDatabase.AddObjectToAsset(s,asset);sprites[i]=s;
-                        }
                     }
                     t.fixedIndex=k;t.atlas=sprites;t.timeline=d.timeline;t.lookup=d.lookup;t.fps=d.fps;
-                    t.flow=d.flow;t.flowX=d.flowX;t.flowY=d.flowY;t.phase=d.phase;t.delay=d.delay;t.playChance=d.playChance;
+                    t.world=d.world;t.flow=d.flow;t.flowX=d.flowX;t.flowY=d.flowY;t.phase=d.phase;t.delay=d.delay;t.playChance=d.playChance;
                     t.seed=d.seed;t.spread=d.spread;t.randomStart=d.random;
                     t.collision=d.collision;t.shapes=d.shapes;t.weights=d.weights;
                     t.separate=d.separate;t.diagonal=d.diagonal;t.patch=d.patch;t.offset=d.offset;

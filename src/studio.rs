@@ -23,6 +23,11 @@ impl Rule {
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Layer {
+    pub rise: i32,
+    pub turn: u8,
+    pub flip: bool,
+    pub zone: u8,
+    pub mask: Vec<i32>,
     pub name: String,
     pub kind: u8,
     pub blend: u8,
@@ -39,6 +44,7 @@ pub struct Layer {
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Studio {
+    pub work: crate::work::Work,
     pub junction: crate::junction::Junction,
     pub look: Option<crate::style::Art>,
     pub layers: Vec<Layer>,
@@ -104,6 +110,7 @@ impl Studio {
     }
     pub fn check(&self, n: u32) -> Res<()> {
         self.junction.check(n)?;
+        self.work.check(n)?;
         if let Some(a) = &self.look {
             a.check()?;
         }
@@ -114,6 +121,10 @@ impl Studio {
             || self.layers.len() > 32
             || self.layers.iter().any(|l| {
                 l.kind > 11
+                    || l.rise.unsigned_abs() > 64
+                    || l.turn > 3
+                    || l.zone > 5
+                    || !l.mask.is_empty() && bad(&l.mask)
                     || l.blend > 8
                     || l.name.len() > 160
                     || l.opacity > 100
@@ -456,8 +467,25 @@ impl Project {
                                 continue;
                             }
                             let u = (x as i32 - l.travel * t as i32).rem_euclid(n as i32) as u32;
+                            let v = (y as i32 - l.rise * t as i32).rem_euclid(n as i32) as u32;
+                            let (mut u, mut v) = (if l.flip { n - 1 - u } else { u }, v);
+                            for _ in 0..l.turn {
+                                (u, v) = (n - 1 - v, u)
+                            }
                             let w = l.width.max(1) as u32;
-                            let noise = hash(u / w, y / w, l.seed);
+                            if l.mask.get((v * n + u) as usize).is_some_and(|x| *x < 0)
+                                || match l.zone {
+                                    1 => x < n / 4 || x >= n - n / 4 || y < n / 4 || y >= n - n / 4,
+                                    2 => dist >= w,
+                                    3 => y >= n / 2,
+                                    4 => y < n / 2,
+                                    5 => dist < w,
+                                    _ => false,
+                                }
+                            {
+                                continue;
+                            }
+                            let noise = hash(u / w, v / w, l.seed);
                             let draw = match l.kind {
                                 0 => k >= 56,
                                 1 => k < 56,
@@ -489,7 +517,7 @@ impl Project {
                                 let b = if l.art.is_empty() {
                                     color(l.color)
                                 } else {
-                                    color(l.art[(y * n + u) as usize])
+                                    color(l.art[(v * n + u) as usize])
                                 };
                                 c = mix(c, b, l.opacity as i32, l.blend)
                             }
@@ -606,9 +634,59 @@ fn bitmap(v: &Value, n: u32) -> Option<Vec<i32>> {
 }
 impl Project {
     pub fn migrate(&mut self, d: &Value) -> Res<()> {
+        if let Some(parts) = d["parts"].as_array() {
+            crate::forge::import_classic(self, parts)?
+        }
         let s = &mut self.studio;
         let num = |v: &Value, k: &str, b: i64| v[k].as_i64().unwrap_or(b);
         let t = &d["tools"];
+        let w = &mut s.work;
+        w.mask = bitmap(&t["motionMask"], self.size).unwrap_or_default();
+        w.sequence = t["sequence"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .take(16)
+            .filter_map(|b| bitmap(b, self.size))
+            .collect();
+        w.links = t["links"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .take(12)
+            .map(|b| bitmap(b, self.size).unwrap_or_else(|| vec![-1; self.size.pow(2) as usize]))
+            .collect();
+        if let Some(a) = t["adjustments"].as_array() {
+            w.grades = serde_json::from_value(json!(a)).map_err(err)?
+        }
+        if t["weather"]["freeze"] == true {
+            w.values.insert("frozen".into(), 1);
+        }
+        if let Some(seconds) = t["weather"]["seasonSeconds"].as_f64().filter(|v| *v > 0.) {
+            w.values
+                .insert("dayLength".into(), seconds.clamp(4., 300.) as i32);
+            w.values.insert("seasons".into(), 1);
+            w.values.insert("clock".into(), 1);
+        }
+        if t["trigger"] == 1 {
+            w.values.insert("contact".into(), 1);
+        }
+        if d["collision"] == 2 {
+            if let Some(a) = d["polygon"].as_array() {
+                w.polygon = a
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .map(|c| {
+                        [
+                            c[0].as_f64().unwrap_or_default() as f32,
+                            c[1].as_f64().unwrap_or_default() as f32,
+                        ]
+                    })
+                    .collect()
+            }
+        }
+
         if d["look"].is_object() {
             s.look = serde_json::from_value(d["look"].clone()).ok();
         }
@@ -716,7 +794,7 @@ impl Project {
         }
         if let Some(v) = t["friction"].as_f64() {
             s.effects
-                .insert("friction".into(), (v * 100.).clamp(0., 100.) as i32);
+                .insert("friction".into(), (v * 100.).round().clamp(0., 100.) as i32);
         }
         if let Some(v) = t["damage"].as_f64() {
             s.effects.insert("damage".into(), v.clamp(0., 100.) as i32);
@@ -739,6 +817,9 @@ impl Project {
             s.palette = serde_json::from_value(json!(v)).map_err(err)?
         }
         for part in d["parts"].as_array().into_iter().flatten() {
+            if part["classic"] == true {
+                continue;
+            }
             let kind = num(part, "type", 1).clamp(0, 11) as u8;
             let art = bitmap(&part["art"], self.size).unwrap_or_default();
             if kind == 1 && !art.is_empty() && part["visible"] != false {
@@ -770,6 +851,11 @@ impl Project {
                     seed: num(part, "seed", 0) as u32,
                     width: num(part, "width", 1).clamp(1, 64) as u8,
                     density: num(part, "density", 35).clamp(0, 100) as u8,
+                    rise: num(part, "travelY", 0).clamp(-64, 64) as i32,
+                    flip: part["flip"] == true,
+                    zone: num(part, "placement", 0).clamp(0, 5) as u8,
+                    turn: (num(part, "rotation", 0).rem_euclid(360) / 90) as u8,
+                    mask: bitmap(&part["mask"], self.size).unwrap_or_default(),
                     travel: num(part, "travelX", 0).clamp(-64, 64) as i32,
                     hidden: part["visible"] == false || part["classic"] == true,
                     locked: part["locked"] == true,

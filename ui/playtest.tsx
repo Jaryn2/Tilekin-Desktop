@@ -1,5 +1,14 @@
 import React, { useEffect, useRef, useState } from "react";
 import { type Tools, type Sheet, pixels } from "./studio";
+function contains(points: number[][], x: number, y: number) {
+  let hit = false;
+  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+    const [a, b] = points[i],
+      [c, d] = points[j];
+    if (b > y !== d > y && x < ((c - a) * (y - b)) / (d - b) + a) hit = !hit;
+  }
+  return hit;
+}
 export function Playtest({ v, p }: Tools & { v: Sheet }) {
   const c = useRef<HTMLCanvasElement>(null),
     keys = useRef(new Set<string>());
@@ -34,6 +43,34 @@ export function Playtest({ v, p }: Tools & { v: Sheet }) {
       damage = 0,
       jumped = false,
       face = 1;
+    const settings = p.studio.work.values,
+      poly = p.studio.work.polygon;
+    const contact = new Map<number, number>(),
+      regrow = new Map<number, number>();
+    const ids = v.data.ids.slice();
+    function update(index: number) {
+      const cx = index % w,
+        cy = Math.floor(index / w);
+      for (let j = Math.max(0, cy - 1); j <= Math.min(h - 1, cy + 1); j++)
+        for (let i = Math.max(0, cx - 1); i <= Math.min(w - 1, cx + 1); i++) {
+          const k = j * w + i;
+          let mask = 0;
+          [
+            [0, -1],
+            [1, -1],
+            [1, 0],
+            [1, 1],
+            [0, 1],
+            [-1, 1],
+            [-1, 0],
+            [-1, -1],
+          ].forEach(([dx, dy], bit) => {
+            if (i + dx >= 0 && i + dx < w && cells[(j + dy) * w + i + dx])
+              mask |= 1 << bit;
+          });
+          ids[k] = cells[k] ? v.data.lookup[mask] : 56 + (k % 8);
+        }
+    }
     const hits = new Map<number, number>(),
       trail: { x: number; y: number; t: number }[] = [];
     let lastStep = 0;
@@ -43,13 +80,22 @@ export function Playtest({ v, p }: Tools & { v: Sheet }) {
       if (a < 0 || a >= w) return true;
       if (b < 0 || b >= h) return !platform;
       const i = Math.floor(a) + Math.floor(b) * w,
-        k = v.data.ids[i];
+        k = ids[i];
       if (!cells[i] || k === undefined) return false;
+      contact.set(i, time + (settings.duration ?? 800) / 1000);
+      if (
+        platform &&
+        e.ladder &&
+        (keys.current.has("up") || keys.current.has("down"))
+      )
+        return false;
       const shape = p.studio.shapes[k] || (e.collision ?? 1) + 1;
       if (shape === 1) return false;
       if (platform && e.oneWay && (!down || y + 0.38 > Math.floor(b) + 0.035))
         return false;
-      if (shape === 3) {
+      if (shape === 3 && poly.length && !p.studio.shapes[k]) {
+        if (!contains(poly, a % 1, 1 - (b % 1))) return false;
+      } else if (shape === 3) {
         if (!cache.has(k)) cache.set(k, pixels(v, k, 0));
         if (
           cache.get(k)![Math.floor((a % 1) * n) + Math.floor((b % 1) * n) * n] <
@@ -80,9 +126,19 @@ export function Playtest({ v, p }: Tools & { v: Sheet }) {
           time += step;
           dx +=
             (axis * speed - dx) *
-            Math.min(1, step * (axis ? 32 : 5 + (e.friction ?? 40) / 2));
+            Math.min(
+              1,
+              step *
+                (axis ? 32 : settings.frozen ? 1 : 5 + (e.friction ?? 40) / 2),
+            );
           if (platform) {
-            if (jump && !jumped && grounded) dy = -8;
+            const climb =
+              e.ladder &&
+              (jump || input.has("down")) &&
+              (cells[Math.floor(y) * w + Math.floor(x)] ||
+                cells[Math.floor(y + 0.41) * w + Math.floor(x)]);
+            if (climb) dy = (jump ? -1 : 1) * speed;
+            else if (jump && !jumped && grounded) dy = -8;
             dy = Math.min(14, dy + 20 * step);
           } else dy = (+input.has("down") - +jump) * speed;
           jumped = jump;
@@ -102,13 +158,28 @@ export function Playtest({ v, p }: Tools & { v: Sheet }) {
             y = Math.floor(start / w) + 0.55;
             dy = 0;
           }
+          if (e.destructible && input.delete("repair")) {
+            const col = Math.floor(x + face),
+              i = Math.floor(y) * w + col;
+            if (col >= 0 && col < w && hits.has(i)) {
+              cells[i] = true;
+              hits.delete(i);
+              regrow.delete(i);
+              update(i);
+            }
+          }
           if (e.destructible && input.delete("break")) {
             const col = Math.floor(x + face);
             const i = Math.floor(y) * w + col;
             if (col >= 0 && col < w && cells[i]) {
               const strength = (hits.get(i) ?? 0) + 1;
               hits.set(i, strength);
-              if (strength >= (e.damageStages ?? 1)) cells[i] = false;
+              if (strength >= (e.damageStages ?? 1)) {
+                cells[i] = false;
+                update(i);
+                if (settings.repairTime)
+                  regrow.set(i, time + (settings.regrow ?? 4));
+              }
             }
           }
         }
@@ -122,17 +193,27 @@ export function Playtest({ v, p }: Tools & { v: Sheet }) {
         lastStep = time;
       }
       while (trail.length && time - trail[0].t > 1.2) trail.shift();
+      regrow.forEach((t, i) => {
+        if (time >= t && Math.floor(x) + Math.floor(y) * w !== i) {
+          cells[i] = true;
+          hits.delete(i);
+          regrow.delete(i);
+          update(i);
+        }
+      });
       g.clearRect(0, 0, el.width, el.height);
       const seq = v.data.timeline,
         { speeds, offsets, pauses } = v.data.timing;
       cells.forEach((b, i) => {
-        const k = b ? v.data.ids[i] : 56 + (i % 8),
+        const k = b ? ids[i] : 56 + (i % 8),
           u = (i % w) * tile,
           z = Math.floor(i / w) * tile;
         if (k === undefined) return;
         const pos = Math.floor(time * speeds[i]) % (seq.length + pauses[i]);
         const frame =
-          seq[(Math.min(seq.length - 1, pos) + offsets[i]) % seq.length];
+          settings.contact && (contact.get(i) ?? 0) <= time
+            ? 0
+            : seq[(Math.min(seq.length - 1, pos) + offsets[i]) % seq.length];
         g.drawImage(
           v.img,
           (k % 8) * n,
@@ -154,9 +235,36 @@ export function Playtest({ v, p }: Tools & { v: Sheet }) {
           (p.studio.shapes[k] || (e.collision ?? 1) + 1) !== 1
         ) {
           g.strokeStyle = "#ffb755";
-          g.strokeRect(u + 0.5, z + 0.5, tile - 1, tile - 1);
+          if (poly.length && !p.studio.shapes[k] && e.collision === 2) {
+            g.beginPath();
+            poly.forEach(([x, y]) =>
+              g.lineTo(u + x * tile, z + (1 - y) * tile),
+            );
+            g.closePath();
+            g.stroke();
+          } else g.strokeRect(u + 0.5, z + 0.5, tile - 1, tile - 1);
         }
       });
+      const phase =
+        (settings.phaseLight ?? 0) +
+        (settings.clock
+          ? (time * 4) / Math.max(4, settings.dayLength ?? 60)
+          : 0);
+      const season =
+        ((settings.season ?? 0) +
+          (settings.seasons ? Math.floor(phase / 4) : 0)) %
+        4;
+      const tints = ["#00000000", "#c65a1a50", "#10245699", "#ffbadd45"];
+      const cover = (ink: string, amount: number) => {
+        g.save();
+        g.globalAlpha = amount;
+        g.fillStyle = ink;
+        g.fillRect(0, 0, el.width, el.height);
+        g.restore();
+      };
+      cover(["#00000000", "#ae512751", "#d3f2ff72", "#82ef8940"][season], 1);
+      cover(tints[Math.floor(phase) % 4], 1 - (phase % 1));
+      cover(tints[(Math.floor(phase) + 1) % 4], phase % 1);
       for (const q of trail) {
         const age = time - q.t;
         g.save();
@@ -210,6 +318,7 @@ export function Playtest({ v, p }: Tools & { v: Sheet }) {
         ArrowDown: "down",
         " ": "up",
         x: "break",
+        r: "repair",
       } as Record<string, string>
     )[ev.key];
     if (k) {
@@ -223,7 +332,9 @@ export function Playtest({ v, p }: Tools & { v: Sheet }) {
       <p>
         Focus the map. Use arrow keys{" "}
         {platform ? "and Space to jump" : "to move"}.{" "}
-        {p.studio.effects.destructible ? "Press X to break a block." : ""}{" "}
+        {p.studio.effects.destructible
+          ? "Press X to hit the next block and R to repair."
+          : ""}{" "}
         Changes stay in this test.
       </p>
       <div className="chips">
@@ -258,8 +369,8 @@ export function Playtest({ v, p }: Tools & { v: Sheet }) {
           "left",
           platform ? "jump" : "up",
           "right",
-          ...(platform ? [] : ["down"]),
-          ...(p.studio.effects.destructible ? ["break"] : []),
+          ...(platform && !p.studio.effects.ladder ? [] : ["down"]),
+          ...(p.studio.effects.destructible ? ["break", "repair"] : []),
         ].map((label) => {
           const act = label === "jump" ? "up" : label;
           return (
