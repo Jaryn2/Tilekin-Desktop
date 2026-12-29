@@ -55,10 +55,10 @@ The 0.5 probes add 44 paired Workshop checks, all 24 tutorial routes, two design
 
 ### Parity boundaries
 
-- Tested release candidate for Apple Silicon. The DMG is signed locally and has no Apple notarization. A fresh-machine installation, native dialogs, Windows and Linux builds, a live Unity 6000.3 editor and in-engine execution of all adapters remain unverified for 0.5. The importer compiled against 6000.3 reference assemblies.
+- [Windows, Ubuntu, Fedora and Apple Silicon test results](VERIFICATION.md) include installer limitations. Desktop-generated files passed live Unity 6000.3.31f1 and 6000.7.1f1 editor tests. Other game engines have different levels of verification.
 - Design interchange supports JSON. Unity project assets, PhysicsMaterial2D references, scene links, selected asset batches, existing palettes and editor callbacks still need Unity. The Desktop palette action exports files for Unity to import. It does not modify an open Unity project.
 - Advanced design JSON stores the full Desktop map, terrain overrides, extra layers, keyframes, weights, holds and locks in a Desktop extension. Unity reads its 12 × 9 map and native fields. A Unity re-save can discard the extension. Keep the .tilekin master for notes, bookmarks and revision history. Use Pixel copy when exact pixels matter.
-- Tutorial content, examples, history and branch management, camera controls, workshop navigation, packaging, and AI connections use Desktop workflows. First Terrain includes the two original design bundles, source images and seven styles. Project assets, Unity scenes and editor-specific tools stay in Unity. No hosted AI request was made.
+- Tutorial content, examples, history and branch management, camera controls, workshop navigation, packaging, and AI connections use Desktop workflows. First Terrain includes the two original design bundles, source images and seven styles. Project assets, Unity scenes and editor-specific tools stay in Unity. Hosted Codex verification used a synthetic document.
 - These checks cover named settings and representative materials. They cannot establish equivalence of every control combination, custom mask, timeline, interactive shortcut, editor-only operation or third-party engine runtime.
 
 ## Repeat the tests

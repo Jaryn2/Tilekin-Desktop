@@ -105,20 +105,21 @@ out.append("""## Verification record for Desktop 0.5
 |---|---|
 | Project and rendering | 26 Rust tests, format and Clippy. All 1,066 reference comparisons, 90 paired Advanced probes, 717 catalog layer choices and 42 motion variants. |
 | User interface | Chrome with compiled Rust commands and simulated native pickers. All seven Advanced sections, 44 Workshop control changes and stored values, 42 lesson destinations and 77 guided steps. |
-| Automation | Local REST, standard input MCP and separate MCP loopback checks. No hosted request. |
+| Automation | Local REST, standard input MCP and separate MCP loopback checks. A separate signed-in Codex request on a synthetic map passed. |
 | Unity 6000.7.1f1 | Disposable editor projects. Two JSON forms of Willow Inlet, palette rebuilds, animation, junctions, static tiles, rule brush, palette append, auto sync, polygon persistence after restart, tracing, break and repair, 16 seasonal phases and a three-layer map. |
-| Unity 6000.3 | Generated importer and runtime scripts compiled against reference assemblies. |
+| Unity 6000.3 | The live 6000.3.31f1 editor passed palette, rule, animation, transition, collider, sync, repair and season checks. See tests/unity_matrix.py. |
 | Other targets | Godot 4.4.1 headless import and tile checks, Phaser runtime, Defold build and Bevy compile. Bevy dependency block 0.1.6 produced a future compatibility warning. Construct mock and GameMaker, Unreal and GDevelop data checks. All 11 output folders compared against the reference atlas. |
-| Apple Silicon | Disk image checksum, mounted bundle signature and tests with the executable from the image. Local ad hoc signature only. |
+| Apple Silicon | Disk image checksum, mounted bundle signature and tests with the executable from the image. Launched a copied app and canceled the native Save panel. Local ad hoc signature only. |
 
-## Open verification
+## Release verification
 
-- [ ] Exercise native file pickers, drag installation and first launch on another Mac.
-- [ ] Rebuild and test Windows and Linux installers for 0.5.0.
-- [ ] Test the updated Sprite importer in Unity 6000.3 and test remaining adapters inside their editors.
+- [ ] Complete native picker workflows on all platforms and drag installation on another Mac.
+- [x] Windows x64, Ubuntu 24.04 and Fedora 45 installed, launched, passed renderer and API checks and uninstalled. See [the verification report](VERIFICATION.md).
+- [x] Run the updated importer in Unity 6000.3.31f1 and 6000.7.1f1.
+- [ ] Complete native editor checks in GameMaker, Unreal, GDevelop, Construct and RPG Maker. See tests/adapter_pixels.py for layout coverage.
 - [ ] Check remaining parameter combinations, editor-only features and engine runtimes side by side. See ADVANCED.md for the tested subset.
 - [ ] Run each complete guided path with a first-time user. Browser coverage includes 42 destinations and every path. Usability with a new user still needs observation.
-- [ ] Verify a hosted Codex request separately. The local REST and MCP tests do not contact a hosted service.
+- [x] Hosted Codex returned three frames at eight fps on Frostfall and preserved the synthetic map.
 """)
 data=''.join(out)
 target=root/'FEATURES.md'

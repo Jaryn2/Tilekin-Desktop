@@ -1,3 +1,49 @@
+# Tilekin Studio 0.5.0 · Desktop verification
+
+[Release files](https://github.com/Jaryn2/Tilekin-Desktop/releases/tag/v0.5.0) · [Feature checklist](FEATURES.md) · [Testing instructions](ADVANCED.md)
+
+## Packages
+
+The Windows and Linux packages came from tag v0.5.0 at aa5e711. The Mac image was built from 6739209. The change between those revisions only added installer checks and pinned test checkouts. Desktop uses a Rust application and a bundled native renderer. The installer includes both programs.
+
+| Environment | Checks |
+|---|---|
+| [Windows x64](https://github.com/Jaryn2/Tilekin-Desktop/actions/runs/52616695218) | Clean hosted runner, NSIS setup, responsive window, installed renderer, export, APIs and uninstall |
+| [Ubuntu 24.04 x64](https://github.com/Jaryn2/Tilekin-Desktop/actions/runs/52616699356) | APT install, desktop entry validation, X11 software rendering, installed renderer, export, APIs and uninstall |
+| [Fedora 45 x64](https://github.com/Jaryn2/Tilekin-Desktop/actions/runs/52616699356) | DNF install in a container, desktop entry validation, non-root X11 launch, installed renderer, export, APIs and uninstall |
+| Apple Silicon | Checked the disk image checksum and local signature, mounted and copied the app, started it with a separate draft profile, opened and canceled the native Save panel, tested file output and APIs |
+
+All three installed Windows and Linux applications passed 90 paired setting checks, 42 motion variants, six sizes, four seasons and four lighting phases. The two design bundles and seven styles rendered. Willow Inlet passed editable and pixel-copy round trips, locked pixel checks and atlas comparison across 11 targets. The Linux screenshots showed the starting terrain and its controls.
+
+The first Windows and Linux test builds exposed a dependency on the Cargo test executable directory. The successful workflows used Rust 1.98.1 on both platforms. The test harness on main now looks up the compiled renderer independently of Cargo's test layout. A Mac test that overrode the system home directory also prevented the native Save panel from starting. Relaunching the disk image copy with a separate draft directory and the normal macOS service environment resolved this.
+
+## Unity import
+
+An automated test ran on **6000.3.31f1** and **6000.7.1f1** in separate, disposable projects. It exercised the Desktop-generated files without installing Tilekin for Unity. Both runs passed the following checks.
+
+- Repeat palette builds preserved asset identity. Animated tiles played, adjacency worked and appending to an existing palette preserved the original tiles.
+- Standard tiles, rule overrides, custom colliders and transition brushes matched the fixture.
+- Contact, breakage, repair, day and season changes worked. The polygon survived restarting the editor. A sync marker refreshed the brush.
+- All 16 season and lighting phases selected the expected sprites. The fixture verified transparent-hole outlines, fixed fills, zero animated percentage, three map layers and step and break callbacks.
+
+To repeat, use a licensed Unity editor, an absolute path to the Desktop executable and a new scratch directory. The script creates its own project and refuses to reuse an existing folder.
+
+```sh
+python3 tests/unity_matrix.py "$STUDIO" "$UNITY_EDITOR" "$NEW_SCRATCH_DIRECTORY"
+```
+
+## API and engine scope
+
+Local REST, MCP over standard input, and MCP loopback passed. A separate signed-in Codex CLI request on a synthetic document returned Frostfall with three frames at eight fps and kept the original map. It did not use a customer project.
+
+Godot headless and Phaser runtime checks passed. Defold built and the Bevy example compiled with a dependency compatibility warning. The Construct test uses a simulated runtime. The GameMaker sheet and blank slot, RPG Maker A1/A2/A5/B layouts, Unreal first frame and GDevelop map passed additional checks at six tile sizes. Run `python3 tests/adapter_pixels.py "$STUDIO"` with Pillow and pytiled-parser installed.
+
+## Remaining limits
+
+Windows and Linux packages are unsigned. The Mac build is ad hoc signed and unnotarized. A second physical Mac, native picker completion on each OS, Wayland and hardware-specific rendering still need hands-on checks. The external editor workflows for GameMaker, Unreal, Construct, GDevelop and RPG Maker have not been exercised in those editors. Guided paths were traversed automatically. This does not establish first-time user comprehension or exhaustive equivalence for every combination of settings.
+
+---
+
 # Tilekin Studio 0.1.0 · Desktop test report
 
 Linux x64, Windows x64 and Apple Silicon builds are available for testing. This is a standalone preview. Full feature parity with every Tilekin Unity tool and public store distribution remain outside this build.

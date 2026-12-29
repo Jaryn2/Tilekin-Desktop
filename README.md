@@ -4,6 +4,17 @@ Standalone Rust and Tauri desktop editor with a React and TypeScript interface. 
 
 [Advanced editor and verification](ADVANCED.md) · [Willow Inlet sample](Samples/Willow%20Inlet.tilekin) · [0.3 guide](PREVIEW-03.md) · [Permanent feature checklist](FEATURES.md) · [Try Ember Quay](Samples/Ember%20Quay.tilekin) · [Plan](PLAN-03.md)
 
+| Platform | File |
+|---|---|
+| Windows x64 | [Setup EXE](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.5.0/Tilekin-Studio-0.5.0-Windows-x64-Setup.exe) |
+| Mac with Apple Silicon | [Disk image](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.5.0/Tilekin-Studio-0.5.0-Mac-Apple-Silicon.dmg) |
+| Ubuntu 24.04 x64 | [DEB package](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.5.0/Tilekin-Studio-0.5.0-Linux-amd64.deb) |
+| Fedora 45 x64 | [RPM package](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.5.0/Tilekin-Studio-0.5.0-Linux-x86_64.rpm) |
+
+[Guide and sample projects](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.5.0/Tilekin-Studio-0.5.0-Guide-and-Samples.zip) · [Checksums](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.5.0/Tilekin-Studio-0.5.0-SHA256.txt) · [Verification report](https://github.com/Jaryn2/Tilekin-Desktop/blob/main/VERIFICATION.md)
+
+Save a copy of your projects before upgrading. Windows and Linux packages are unsigned. The Apple Silicon app has a local signature without Apple notarization.
+
 ## New in 0.5
 
 Open [Fern Steps](Samples/Fern%20Steps.tilekin) in Workshop → Playtest to see the seasons change on a platformer. For a drawing exercise, start with [First Terrain](Samples/First%20Terrain/README.md) or open [Willow Inlet](Samples/Willow%20Inlet.tilekin). In Workshop, choose Shape. Hover or keyboard-focus a control to see a pair of examples. Pin an example to keep it in view. For seasonal artwork, weather, collision tracing, layered Unity maps and batch exports, see the [0.5 walkthrough](ADVANCED.md#workshop-and-scene-tools).
@@ -13,19 +24,6 @@ Open [Fern Steps](Samples/Fern%20Steps.tilekin) in Workshop → Playtest to see 
 ![Advanced editor with editable terrain layers](docs/advanced04.png)
 
 ![Workshop transition brushes and editable test grid](docs/junctions.png)
-
-## Previous downloads for 0.1.0
-
-These installers predate the new Workshop tools. Keep a separate copy of each project when testing the preview.
-
-| System | Install Tilekin Studio | Offline guide |
-| --- | --- | --- |
-| Windows x64 | [Windows setup (.exe)](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.1.0/Tilekin-Studio-0.1.0-Windows-x64-Setup.exe) | [Windows quick start](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.1.0/Tilekin-Windows-Quick-Start.html) |
-| Mac with Apple Silicon | [Mac disk image (.dmg)](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.1.0/Tilekin-Studio-0.1.0-Mac-Apple-Silicon.dmg) | [Mac quick start](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.1.0/Tilekin-Mac-Quick-Start.html) |
-| Ubuntu 24.04 x64 | [Ubuntu package (.deb)](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.1.0/Tilekin-Studio-0.1.0-Linux-amd64.deb) | [Linux quick start](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.1.0/Tilekin-Linux-Quick-Start.html) |
-| Fedora 45 x64 | [Fedora package (.rpm)](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.1.0/Tilekin-Studio-0.1.0-Linux-x86_64.rpm) | [Linux quick start](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.1.0/Tilekin-Linux-Quick-Start.html) |
-
-[Example project and exports](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.1.0/Tilekin-Studio-0.1.0-Samples.zip) · [All release files and checksums](https://github.com/Jaryn2/Tilekin-Desktop/releases/tag/v0.1.0)
 
 ![Tilekin Studio showing Clover Cay, the painting canvas and animation timeline](docs/desktop.png)
 
@@ -43,8 +41,8 @@ Save any open project and close the previous copy first. Studio keeps one local 
 
 | Distribution | Install | Remove |
 | --- | --- | --- |
-| Ubuntu 24.04 | `sudo apt install ./Tilekin-Studio-0.1.0-Linux-amd64.deb` | `sudo apt remove tilekin-studio` |
-| Fedora 45 | `sudo dnf install ./Tilekin-Studio-0.1.0-Linux-x86_64.rpm` | `sudo dnf remove tilekin-studio` |
+| Ubuntu 24.04 | `sudo apt install ./Tilekin-Studio-0.5.0-Linux-amd64.deb` | `sudo apt remove tilekin-studio` |
+| Fedora 45 | `sudo dnf install ./Tilekin-Studio-0.5.0-Linux-x86_64.rpm` | `sudo dnf remove tilekin-studio` |
 
 Open Tilekin Studio from the applications menu or run `tilekin-studio` as your regular user. The packages require glibc 2.39 or newer and WebKitGTK 4.1.
 
@@ -107,7 +105,7 @@ Terrain.json version 1 uses w by h row-major cells from the top left. Atlas.png 
 
 ## Development
 
-Use Rust stable, Node 22, npm, the Tauri 2 platform build dependencies and .NET 8 SDK with NativeAOT prerequisites. Use Xcode command line tools on macOS, the Visual Studio C++ workload on Windows, or clang and zlib development headers on Linux. Cargo builds and packages the standalone native Advanced renderer. The web interface requires the native command bridge. The source archive includes lockfiles, original reference art, test fixtures, engine templates, packaging scripts and a CI workflow.
+Use Rust 1.98.1, Node 22, npm, the Tauri 2 platform build dependencies and .NET 8 SDK with NativeAOT prerequisites. Use Xcode command line tools on macOS, the Visual Studio C++ workload on Windows, or clang and zlib development headers on Linux. Cargo builds and packages the standalone native Advanced renderer. The web interface requires the native command bridge. The source archive includes lockfiles, original reference art, test fixtures, engine templates, packaging scripts and a CI workflow.
 
 ```sh
 npm ci
@@ -128,6 +126,7 @@ export STUDIO="$PWD/target/release/tilekin-studio"
 export CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 python3 tests/protocol.py "$STUDIO"
 python3 tests/files.py "$STUDIO"
+python3 tests/adapter_pixels.py "$STUDIO"
 python3 tests/features.py "$STUDIO"
 python3 tests/transfer.py "$STUDIO"
 python3 tests/samples.py "$STUDIO"
