@@ -22,6 +22,8 @@ jobs:
           node-version: 22
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.98.1
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update
