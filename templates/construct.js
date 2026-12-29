@@ -7,9 +7,10 @@ runOnStartup(async (runtime) => {
     const map = runtime.objects.Terrain.getFirstInstance();
     if (!map) return;
     d.ids.forEach((k, i) => {
-      const f =
-        Math.floor(runtime.gameTime * d.speeds[i] + d.offsets[i]) %
-        d.timeline.length;
+      const length = d.timeline.length;
+      const pos =
+        Math.floor(runtime.gameTime * d.speeds[i]) % (length + d.pauses[i]);
+      const f = (Math.min(pos, length - 1) + d.offsets[i]) % length;
       map.setTileAt(i % d.w, Math.floor(i / d.w), k + 64 * d.timeline[f]);
     });
   });

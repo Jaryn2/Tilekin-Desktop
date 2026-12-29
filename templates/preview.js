@@ -19,6 +19,7 @@ export default class TerrainScene extends Phaser.Scene {
       t.properties.motion = {
         base: d.ids[i] + 1,
         offset: d.offsets[i],
+        pause: d.pauses[i],
         fps: d.speeds[i],
       };
     });
@@ -29,9 +30,9 @@ export default class TerrainScene extends Phaser.Scene {
     const seq = this.dataSet.timeline;
     this.layer.forEachTile((t) => {
       const m = t.properties.motion;
-      t.index =
-        m.base +
-        64 * seq[Math.floor((ms * m.fps) / 1000 + m.offset) % seq.length];
+      const pos = Math.floor((ms * m.fps) / 1000) % (seq.length + m.pause);
+      const f = (Math.min(pos, seq.length - 1) + m.offset) % seq.length;
+      t.index = m.base + 64 * seq[f];
     });
   }
 }

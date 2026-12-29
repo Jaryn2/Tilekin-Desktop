@@ -53,6 +53,18 @@ The test baseline is Tilekin Studio for Unity 8.1. The reference sheets are capt
 
 The 0.5 probes add 44 paired Workshop checks, all 24 tutorial routes, two design bundles and seven styles, a nonstandard canvas, 16 exported phases, editable starter batches, sheet and grid import and generated Unity scene checks. See FEATURES.md for the evidence by area.
 
+### Testing a Desktop export
+
+Open a saved project and export to a fresh folder. Each target includes a README with the tile size, frame count, speed and map dimensions. Keep that folder together when copying a sample.
+
+**GDevelop** — Add an External Tilemap, select Animated.json and Animated.png and leave the external tileset JSON empty. Set animation FPS to the exported value and speed scale to 1. The horizontal sheet bakes the shared timeline, including holds and reverse order. If it would exceed 8,192 pixels in width, the export README explains the first-frame fallback. Reduce tile size or shorten holds to restore motion. For a still map use Static.json with Atlas.png.
+
+**RPG Maker** — Use 48 px tiles and assign the sheets in their matching slots. B0 stays blank. The first row ends at B7 and B8 starts the second row. A5 contains normal terrain. A1 samples three frames and A2 uses one. Test corners and seams in a disposable map.
+
+**Unreal** — Try importing Paper2D.json with Paper2D.png beside it. If the editor does not recognize the map, apply Paper 2D settings to the texture, create a Tile Set with the exported tile size and use Grid.csv for zero-based placement.
+
+See [the engine matrix](VERIFICATION.md#desktop-export-checks-after-050) for runtime coverage and [the test guide](tests/engines/README.md) for local reproduction.
+
 ### Parity boundaries
 
 - [Windows, Ubuntu, Fedora and Apple Silicon test results](VERIFICATION.md) include installer limitations. Desktop-generated files passed live Unity 6000.3.31f1 and 6000.7.1f1 editor tests. Other game engines have different levels of verification.

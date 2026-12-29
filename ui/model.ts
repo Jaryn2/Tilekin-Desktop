@@ -61,8 +61,8 @@ export const engines = [
   ],
   [
     "Unreal",
-    "Paper 2D texture and CSV grid",
-    "Static tiles. Create the Tile Set inside Unreal.",
+    "Paper 2D texture, Tiled map and CSV grid",
+    "Import Paper2D.json or create a static Tile Set from Paper2D.png.",
   ],
   [
     "Defold",
@@ -82,7 +82,7 @@ export const engines = [
   [
     "GDevelop",
     "Static and animated Tiled maps",
-    "Use the static map if animations are unsupported.",
+    "Pair Animated.json with Animated.png or Static.json with Atlas.png.",
   ],
   [
     "RPGMaker",

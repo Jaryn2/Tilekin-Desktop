@@ -11,7 +11,7 @@ The Windows and Linux packages came from tag v0.5.0 at aa5e711. The Mac image wa
 | [Windows x64](https://github.com/Jaryn2/Tilekin-Desktop/actions/runs/52616695218) | Clean hosted runner, NSIS setup, responsive window, installed renderer, export, APIs and uninstall |
 | [Ubuntu 24.04 x64](https://github.com/Jaryn2/Tilekin-Desktop/actions/runs/52616699356) | APT install, desktop entry validation, X11 software rendering, installed renderer, export, APIs and uninstall |
 | [Fedora 45 x64](https://github.com/Jaryn2/Tilekin-Desktop/actions/runs/52616699356) | DNF install in a container, desktop entry validation, non-root X11 launch, installed renderer, export, APIs and uninstall |
-| Apple Silicon | Checked the disk image checksum and local signature, mounted and copied the app, started it with a separate draft profile, opened and canceled the native Save panel, tested file output and APIs |
+| [Apple Silicon on macOS 26](https://github.com/Jaryn2/Tilekin-Desktop/actions/runs/52617862564) | A clean runner checked the release DMG SHA-256, mounted it, copied the app to Applications, ejected the image, verified the local signature and confirmed a visible editor window. The installed app passed file, REST, MCP, sample, round-trip and 44 paired Workshop checks. A separate local test opened and canceled Save. |
 
 All three installed Windows and Linux applications passed 90 paired setting checks, 42 motion variants, six sizes, four seasons and four lighting phases. The two design bundles and seven styles rendered. Willow Inlet passed editable and pixel-copy round trips, locked pixel checks and atlas comparison across 11 targets. The Linux screenshots showed the starting terrain and its controls.
 
@@ -36,7 +36,25 @@ python3 tests/unity_matrix.py "$STUDIO" "$UNITY_EDITOR" "$NEW_SCRATCH_DIRECTORY"
 
 Local REST, MCP over standard input, and MCP loopback passed. A separate signed-in Codex CLI request on a synthetic document returned Frostfall with three frames at eight fps and kept the original map. It did not use a customer project.
 
-Godot headless and Phaser runtime checks passed. Defold built and the Bevy example compiled with a dependency compatibility warning. The Construct test uses a simulated runtime. The GameMaker sheet and blank slot, RPG Maker A1/A2/A5/B layouts, Unreal first frame and GDevelop map passed additional checks at six tile sizes. Run `python3 tests/adapter_pixels.py "$STUDIO"` with Pillow and pytiled-parser installed.
+## Desktop export checks after 0.5.0
+
+The results below apply to the updated source on main. The release installers above are unchanged. [Repeat these checks](tests/engines/README.md) using a disposable fixture. All 11 export folders include the shared atlas and metadata.
+
+| Destination | Evidence | Boundary |
+|---|---|---|
+| Unity | The two released editor builds passed the tests described above. | Prior run. This update leaves the Unity adapter and separate Unity product untouched. |
+| Godot 4.4.1 | Headless import, terrain data, 64 tiles, four frames and 108 map cells. | Per-cell speed variation needs custom logic. |
+| Phaser 3.90 | The browser scene advanced 108 cells and retained the tile IDs. A controlled clock verified pause, offset, restart and a frozen neighbor. | Canvas scene. |
+| Defold 1.14.2 | Built and launched an Apple Silicon bundle. The Lua test read both tile indices back for all eight ticks. | No editor painting test. |
+| Bevy 0.16.1 | A headless App ran the exported animation system against two sprite components for eight updates. | No GPU window or asset-loading test. |
+| GDevelop 5.7.290 | Its shipped External Tilemap parser and Pixi WebGL renderer matched reference pixels for the static map, a four-frame loop and a 15-tick reversed ping-pong sequence with holds, rest and wraparound. | Tested the runtime modules with a controlled clock. Animation uses a shared speed. |
+| RPG Maker | MV CoreScript drew all 64 B and 64 A5 tiles with exact pixels and a blank B0. Exercised 48 A1 and A2 shapes. 45 A1 shapes visibly changed for this sample. | MZ editor import and visual seam quality remain open. A1 and A2 approximate the artwork. |
+| Unreal Paper 2D | Tiled 1.12.2 loaded Paper2D.json and rendered every pixel correctly at 8, 16, 24, 32, 48 and 64 px. Grid.csv matched the map. | Static only. Unreal's importer was unavailable. |
+| GameMaker | Parsed Motion.gml with @bscotch/gml-syntax 1.1.1. Verified all 256 masks, the reserved blank and every frame in six sheet sizes. | No vendor compile or playback. |
+| Construct 3 | Ran terrain.js against a simulated Tilemap. Checked map IDs, animation, start offset, pauses, restart and an inactive cell. | No Construct project run. |
+| Universal | Parsed Tiled map animation, checked all 256 individual PNGs for the sample and verified the generated TSX animation entries. | No new Aseprite editor run. |
+
+The local release profile passed 26 default Rust tests and the separate MCP loopback probe. The hosted Codex request and thumbnail generator were excluded from this pass. The browser editor test, 90 setting comparisons, 42 motion variants, 44 Workshop checks, transfer, samples and local API checks passed. No new Unity installation was needed.
 
 ## Remaining limits
 

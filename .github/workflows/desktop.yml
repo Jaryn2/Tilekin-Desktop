@@ -39,7 +39,7 @@ jobs:
       - name: Verify Desktop render and transfer against Unity fixtures
         if: runner.os == 'macOS'
         run: |
-          python -m pip install Pillow
+          python -m pip install Pillow pytiled-parser
           cargo build --release --locked
           studio=target/release/tilekin-studio
           python tests/advanced.py "$studio" --all
@@ -47,6 +47,9 @@ jobs:
           python tests/settings.py "$studio"
           python tests/roundtrip.py "$studio"
           python tests/features.py "$studio"
+          python tests/adapter_pixels.py "$studio"
+          python tests/engines/fixture.py "$studio" "$RUNNER_TEMP/engine-test"
+          node tests/adapters.mjs "$RUNNER_TEMP/engine-test"
       - run: npm run desktop -- --ci
       - uses: actions/upload-artifact@v4
         with:

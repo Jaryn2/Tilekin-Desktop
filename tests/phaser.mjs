@@ -59,6 +59,23 @@ try {
   const z = await state();
   assert(z.some((x, i) => x !== a[i]));
   assert(z.every((x, i) => (x - a[i]) % 64 === 0));
+  const sequence = await t.evaluate(() => {
+    const scene = game.scene.scenes[0];
+    scene.dataSet.timeline = [0, 1, 2, 3];
+    const [a, b] = scene.layer.layer.data[0];
+    Object.assign(a.properties.motion, { fps: 1, pause: 2, offset: 1 });
+    Object.assign(b.properties.motion, { fps: 0, offset: 0 });
+    return Array.from({ length: 8 }, (_, i) => {
+      scene.update(i * 1000);
+      return [a, b].map(
+        (tile) => (tile.index - tile.properties.motion.base) / 64,
+      );
+    });
+  });
+  assert.deepEqual(
+    sequence,
+    [1, 2, 3, 0, 0, 0, 1, 2].map((frame) => [frame, 0]),
+  );
   console.log("Phaser runtime verified");
 } finally {
   await b.close();

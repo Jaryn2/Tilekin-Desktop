@@ -15,6 +15,15 @@ Standalone Rust and Tauri desktop editor with a React and TypeScript interface. 
 
 Save a copy of your projects before upgrading. Windows and Linux packages are unsigned. The Apple Silicon app has a local signature without Apple notarization.
 
+## Export fixes on main
+
+The downloads above contain 0.5.0. Build from main for the updated exports. Regenerate your engine folder from a saved project and keep a copy of any changes you made to generated files.
+
+- **GDevelop** uses Animated.json with Animated.png for motion. Pair Static.json with Atlas.png for a still map.
+- **RPG Maker** B IDs 1–64 now follow the left bank in rows of eight. If you placed tiles using an earlier sheet, check your maps before replacing it.
+- **GameMaker, Construct, Phaser, Defold and Bevy** now hold the final shifted frame during each tile's pause. Copy the new playback script and data together.
+- **Unreal** includes a static Paper2D.json map alongside the texture and CSV. Review the [engine test results](VERIFICATION.md#desktop-export-checks-after-050) before importing.
+
 ## New in 0.5
 
 Open [Fern Steps](Samples/Fern%20Steps.tilekin) in Workshop → Playtest to see the seasons change on a platformer. For a drawing exercise, start with [First Terrain](Samples/First%20Terrain/README.md) or open [Willow Inlet](Samples/Willow%20Inlet.tilekin). In Workshop, choose Shape. Hover or keyboard-focus a control to see a pair of examples. Pin an example to keep it in view. For seasonal artwork, weather, collision tracing, layered Unity maps and batch exports, see the [0.5 walkthrough](ADVANCED.md#workshop-and-scene-tools).

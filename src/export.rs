@@ -4,7 +4,7 @@ use image::{
     imageops::{crop_imm, replace, resize, FilterType},
     Delay, Frame, RgbaImage,
 };
-use serde_json::json;
+use serde_json::{json, Value};
 use std::{fmt::Write as Fmt, fs, io::Write, path::Path};
 pub const TARGETS: [&str; 11] = [
     "Unity",
@@ -121,6 +121,41 @@ fn rpg(a: &RgbaImage, p: &Project, water: bool) -> RgbaImage {
         }
     }
     r
+}
+// The External Tilemap renderer advances horizontally from the first tile
+// and uses only the number of Tiled animation entries. Bake holds and order.
+fn gdevelop(a: &RgbaImage, map: &Value, seq: &[u32], fps: u32) -> (RgbaImage, Value) {
+    let size = a.width() / 8;
+    let count = seq.len() as u32;
+    let mut sheet = RgbaImage::new(size * count, size * 64);
+    let mut animated = map.clone();
+    let set = &mut animated["tilesets"][0];
+    set["name"] = json!("Animated");
+    set["image"] = json!("Animated.png");
+    set["imagewidth"] = json!(sheet.width());
+    set["imageheight"] = json!(sheet.height());
+    set["columns"] = json!(count);
+    set["tilecount"] = json!(count * 64);
+    let mut tiles = Vec::new();
+    for k in 0..64 {
+        let mut frames = Vec::new();
+        for (x, f) in seq.iter().enumerate() {
+            let tile = slot(a, k + f * 64);
+            replace(
+                &mut sheet,
+                &tile,
+                (x as u32 * size).into(),
+                (k * size).into(),
+            );
+            frames.push(json!({"tileid":k * count + x as u32,"duration":(1000. / fps as f32).round() as u32}));
+        }
+        tiles.push(json!({"id":k*count,"animation":frames}));
+    }
+    set["tiles"] = json!(tiles);
+    for gid in animated["layers"][0]["data"].as_array_mut().unwrap() {
+        *gid = json!(1 + (gid.as_u64().unwrap() - 1) * u64::from(count));
+    }
+    (sheet, animated)
 }
 pub fn export(p: &Project, root: &Path, targets: &[String]) -> Res<()> {
     p.validate()?;
@@ -294,6 +329,16 @@ pub fn export(p: &Project, root: &Path, targets: &[String]) -> Res<()> {
             }
             "Unreal" => {
                 save("Paper2D.png", &png(&frame(&a, 0)))?;
+                let mut paper = map.clone();
+                // Legacy Tiled readers expect a numeric version and an embedded tileset.
+                paper["version"] = json!(1);
+                let set = &mut paper["tilesets"][0];
+                set.as_object_mut().unwrap().remove("tiles");
+                set["name"] = json!("Paper2D");
+                set["image"] = json!("Paper2D.png");
+                set["imageheight"] = json!(n * 8);
+                set["tilecount"] = json!(64);
+                save("Paper2D.json", paper.to_string().as_bytes())?;
                 save(
                     "Grid.csv",
                     ids.chunks(p.w)
@@ -307,7 +352,7 @@ pub fn export(p: &Project, root: &Path, targets: &[String]) -> Res<()> {
                         .join("\n")
                         .as_bytes(),
                 )?;
-                "Enable Paper 2D. Import Paper2D.png, apply Paper 2D texture settings, create a Tile Set and set tile width and height. Grid.csv gives zero-based row positions. Static sheet only. Animated cells require runtime code."
+                "Enable Paper 2D. Try importing Paper2D.json as a Tiled map with Paper2D.png beside it. If your editor lacks this importer, import Paper2D.png, apply Paper 2D texture settings, create a Tile Set and set tile width and height. Grid.csv gives zero-based row positions. Static sheet only. Animated cells require runtime code."
             }
             "Defold" => {
                 save("terrain.tilesource",format!("image: \"/Atlas.png\"\ntile_width: {n}\ntile_height: {n}\ntile_margin: 0\ntile_spacing: 0\n").as_bytes())?;
@@ -324,7 +369,7 @@ pub fn export(p: &Project, root: &Path, targets: &[String]) -> Res<()> {
                 m.push_str("}\n");
                 save("terrain.tilemap", m.as_bytes())?;
                 let mut lua = format!("return {{w={},h={},", p.w, p.h);
-                for key in ["ids", "speeds", "offsets", "timeline"] {
+                for key in ["ids", "speeds", "offsets", "pauses", "timeline"] {
                     write!(
                         lua,
                         "{}={},",
@@ -350,10 +395,23 @@ pub fn export(p: &Project, root: &Path, targets: &[String]) -> Res<()> {
                 let mut flat = map.clone();
                 flat["tilesets"][0].as_object_mut().unwrap().remove("tiles");
                 save("Static.json", flat.to_string().as_bytes())?;
-                "Add an External Tilemap object. Pick Static.json and Atlas.png. Map.json also contains Tiled animation data for compatible readers. Check animation support in your engine release."
+                // Avoid oversized GPU textures. Rewrite both companion files even on
+                // fallback so re-export cannot leave an older animation in the folder.
+                let fits = seq.len() * n as usize <= 8192;
+                let (sheet, animated) = gdevelop(&a, &map, if fits { &seq } else { &[0] }, p.fps);
+                save("Animated.png", &png(&sheet))?;
+                save("Animated.json", animated.to_string().as_bytes())?;
+                if !fits {
+                    "Use Static.json with Atlas.png. The horizontal animation would exceed 8192 pixels, so Animated.json and Animated.png contain frame zero only. Shorten holds or reduce tile size to export motion."
+                } else {
+                    "Add an External Tilemap. Pick Animated.json and Animated.png together. Set the animation FPS to the value above and speed scale to 1. This plays the shared timeline, including holds, without per-cell variation. For a still map pick Static.json and Atlas.png. Leave the external tileset JSON empty in both cases."
+                }
             }
             "RPGMaker" => {
-                save("Terrain_B.png", &png(&repack(&a, 48, 16, 16, 64)))?;
+                // B uses two vertical banks of 8 x 16. ID 8 starts the next row.
+                let mut b = RgbaImage::new(768, 768);
+                replace(&mut b, &repack(&a, 48, 8, 9, 64), 0, 0);
+                save("Terrain_B.png", &png(&b))?;
                 let mut normal = RgbaImage::new(384, 768);
                 replace(
                     &mut normal,
@@ -364,7 +422,7 @@ pub fn export(p: &Project, root: &Path, targets: &[String]) -> Res<()> {
                 save("Terrain_A5.png", &png(&normal))?;
                 save("Terrain_A1.png", &png(&rpg(&a, p, true)))?;
                 save("Terrain_A2.png", &png(&rpg(&a, p, false)))?;
-                "Use img/tilesets in a 48 px MZ project. B reserves its first cell. A5 is normal terrain. A1 and A2 fill the first autotile slot using approximate quadrant remapping. A1 samples three frames. Verify seams in MZ."
+                "Use img/tilesets in a 48 px MZ project. B reserves ID 0. IDs 1 through 64 run down the left bank in rows of eight. A5 is normal terrain. A1 and A2 fill the first autotile slot using approximate quadrant remapping. A1 samples three frames. Verify seams in MZ."
             }
             "Bevy" => {
                 save("assets/Atlas.png", &raw)?;

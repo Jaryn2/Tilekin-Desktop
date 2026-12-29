@@ -108,15 +108,18 @@ out.append("""## Verification record for Desktop 0.5
 | Automation | Local REST, standard input MCP and separate MCP loopback checks. A separate signed-in Codex request on a synthetic map passed. |
 | Unity 6000.7.1f1 | Disposable editor projects. Two JSON forms of Willow Inlet, palette rebuilds, animation, junctions, static tiles, rule brush, palette append, auto sync, polygon persistence after restart, tracing, break and repair, 16 seasonal phases and a three-layer map. |
 | Unity 6000.3 | The live 6000.3.31f1 editor passed palette, rule, animation, transition, collider, sync, repair and season checks. See tests/unity_matrix.py. |
-| Other targets | Godot 4.4.1 headless import and tile checks, Phaser runtime, Defold build and Bevy compile. Bevy dependency block 0.1.6 produced a future compatibility warning. Construct mock and GameMaker, Unreal and GDevelop data checks. All 11 output folders compared against the reference atlas. |
-| Apple Silicon | Disk image checksum, mounted bundle signature and tests with the executable from the image. Launched a copied app and canceled the native Save panel. Local ad hoc signature only. |
+| Runtime playback | Godot 4.4.1 headless import, Phaser 3.90 scene, Defold 1.14.2 live tile readback, Bevy 0.16.1 headless Update system and GDevelop 5.7.290 WebGL map frames. |
+| Compatibility probes | RPG Maker MV CoreScript canvas rendering, Tiled 1.12.2 rasterization of the Unreal map at six sizes, GameMaker GML syntax and masks, Construct simulated playback. See [engine checks](tests/engines/README.md). |
+| Apple Silicon | [Clean macOS 26 runner](https://github.com/Jaryn2/Tilekin-Desktop/actions/runs/52617862564) verified the v0.5.0 download, install, launch, window, files, APIs, sample projects, round trips and Workshop. The local Save panel check stopped at Cancel. |
 
 ## Release verification
 
+- [x] Verify the published Apple Silicon DMG on a clean runner, including a visible window and installed binary tests.
 - [ ] Complete native picker workflows on all platforms and drag installation on another Mac.
 - [x] Windows x64, Ubuntu 24.04 and Fedora 45 installed, launched, passed renderer and API checks and uninstalled. See [the verification report](VERIFICATION.md).
 - [x] Run the updated importer in Unity 6000.3.31f1 and 6000.7.1f1.
-- [ ] Complete native editor checks in GameMaker, Unreal, GDevelop, Construct and RPG Maker. See tests/adapter_pixels.py for layout coverage.
+- [x] Check the remaining adapters with the available runtimes, Tiled, file parsers and controlled playback tests. See [test scope](VERIFICATION.md#desktop-export-checks-after-050).
+- [ ] Import and paint in the full GameMaker, Unreal, GDevelop, Construct and RPG Maker MZ editors.
 - [ ] Check remaining parameter combinations, editor-only features and engine runtimes side by side. See ADVANCED.md for the tested subset.
 - [ ] Run each complete guided path with a first-time user. Browser coverage includes 42 destinations and every path. Usability with a new user still needs observation.
 - [x] Hosted Codex returned three frames at eight fps on Frostfall and preserved the synthetic map.
