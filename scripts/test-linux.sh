@@ -5,27 +5,30 @@ set -euo pipefail
 case "$1" in
   ubuntu)
     sudo apt-get update
-    sudo apt-get install -y ./packages/*.deb xvfb xauth xdotool dbus-x11 desktop-file-utils python3-venv
+    sudo apt-get install -y ./packages/*.deb
+    sudo apt-get install -y xvfb xauth xdotool dbus-x11 desktop-file-utils python3-venv
     python3 -m venv "$RUNNER_TEMP/checks"
     export PATH="$RUNNER_TEMP/checks/bin:$PATH"
     python3 -m pip install Pillow pytiled-parser
     bash "$0" check
     sudo apt-get remove -y tilekin-studio
-    ! test -e /usr/bin/tilekin-studio || exit 1
+    test ! -e /usr/bin/tilekin-studio
     echo 'Ubuntu uninstall passed'
     ;;
   fedora)
-    docker run --rm -v "$PWD:/work" -w /work -e RUNNER_ENVIRONMENT fedora:latest bash "$0" rpm
+    docker run --rm -v "$PWD:/work" -w /work -e RUNNER_ENVIRONMENT fedora:45 bash "$0" rpm
     ;;
   rpm)
     cat /etc/fedora-release
-    dnf -y install ./packages/*.rpm python3-pip xorg-x11-server-Xvfb xorg-x11-xauth xdotool desktop-file-utils dbus-daemon dejavu-sans-fonts shadow-utils util-linux
+    dnf -y install ./packages/*.rpm
+    dnf -y install python3-pip xorg-x11-server-Xvfb xorg-x11-xauth xdotool desktop-file-utils dbus-daemon dejavu-sans-fonts shadow-utils util-linux
     python3 -m venv /tmp/checks
     /tmp/checks/bin/pip install Pillow pytiled-parser
     useradd -m tester
     runuser -u tester -- env PATH="/tmp/checks/bin:$PATH" RUNNER_ENVIRONMENT=github-hosted bash "$0" check
+    cp /tmp/tilekin-screen.png screenshot.png
     dnf -y remove tilekin-studio
-    ! test -e /usr/bin/tilekin-studio || exit 1
+    test ! -e /usr/bin/tilekin-studio
     echo 'Fedora uninstall passed'
     ;;
   check)
@@ -59,7 +62,7 @@ assert len(set(screen.resize((160,100)).getdata())) > 250, "Blank editor"
 print("Editor window opened and rendered")
 PY
     kill "$app"
-    cp /tmp/tilekin-screen.png screenshot.png || true
+    if [[ -w . ]]; then cp /tmp/tilekin-screen.png screenshot.png; fi
     ;;
   *) exit 2 ;;
 esac
