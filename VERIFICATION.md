@@ -1,8 +1,16 @@
-# Tilekin Studio 0.1.0 · Mac test report
+# Tilekin Studio 0.1.0 · Desktop test report
 
-The Apple Silicon build is ready for hands-on testing. This is a standalone preview. Full feature parity with every Tilekin Unity tool and public store distribution remain outside this build.
+Windows x64 and Apple Silicon builds are available for testing. This is a standalone preview. Full feature parity with every Tilekin Unity tool and public store distribution remain outside this build.
 
-## Evidence for the ten phases
+## Windows x64 installer
+
+[GitHub Actions run 52470223761](https://github.com/Jaryn2/Tilekin-Desktop/actions/runs/52470223761) built the NSIS installer from tag `v0.1.0` at `812085e` on Windows Server 2025. Eight Rust tests passed. The optional signed-in Codex test was skipped.
+
+A second Windows Server 2025 runner silently installed the package to a path containing spaces, launched the editor and checked that its window responded. The installed executable passed the file and export suite across eleven destinations, MCP and REST tests. The uninstaller removed the executable. The public installer matched the SHA-256 digest of the tested copy.
+
+This unsigned preview has not been manually tested on Windows 10 or 11. The automated run did not walk through the installer dialogs, edit a project in the Windows UI or test a live Codex account. The engine checks below describe the Mac testing.
+
+## Mac testing across the ten phases
 
 | Phase | Implementation and verification |
 | --- | --- |
@@ -32,4 +40,4 @@ The Apple Silicon build is ready for hands-on testing. This is a standalone prev
 | RPG Maker MZ | Generated B, A5, A1 and A2 sheets. Verified the reserved first B cell and dimensions. | Editor import, quadrant seams and three-step A1 motion. Conversion is approximate. |
 | Universal | Independently parsed Tiled map dimensions, IDs, timing, GIF frame count, Aseprite chunks and pixel buffers, and 256 individual PNG files. | Visual inspection in Aseprite and additional map editors. |
 
-The ten engine profiles have different capabilities. Use a disposable project for a first import. Projection and timing support depend on the target editor. The app binary is arm64 and locally ad-hoc signed. Apple Developer ID signing and notarization were unavailable. No Windows, Linux or Intel Mac installation was tested. The CI workflow is included for future builds.
+The ten engine profiles have different capabilities. Use a disposable project for a first import. Projection and timing support depend on the target editor. The Mac app binary is arm64 and locally ad-hoc signed. Apple Developer ID signing and notarization were unavailable. Linux and Intel Mac installations remain untested.

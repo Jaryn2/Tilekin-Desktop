@@ -2,17 +2,28 @@
 
 Standalone Rust and Tauri desktop editor with a React and TypeScript interface. It runs without a game engine. The Unity package remains a separate product. Studio never discovers, updates or installs into existing game projects automatically.
 
-## Download the Mac preview
+## Download the desktop preview
 
-**[Tilekin Studio 0.1.0 for Apple Silicon (.dmg)](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.1.0/Tilekin-Studio-0.1.0-Mac-Apple-Silicon.dmg)** · [Example project and exports](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.1.0/Tilekin-Studio-0.1.0-Samples.zip) · [All release files and checksums](https://github.com/Jaryn2/Tilekin-Desktop/releases/tag/v0.1.0)
+| System | Install Tilekin Studio | Offline guide |
+| --- | --- | --- |
+| Windows x64 | [Windows setup (.exe)](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.1.0/Tilekin-Studio-0.1.0-Windows-x64-Setup.exe) | [Windows quick start](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.1.0/Tilekin-Windows-Quick-Start.html) |
+| Mac with Apple Silicon | [Mac disk image (.dmg)](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.1.0/Tilekin-Studio-0.1.0-Mac-Apple-Silicon.dmg) | [Mac quick start](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.1.0/Tilekin-Mac-Quick-Start.html) |
+
+[Example project and exports](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.1.0/Tilekin-Studio-0.1.0-Samples.zip) · [All release files and checksums](https://github.com/Jaryn2/Tilekin-Desktop/releases/tag/v0.1.0)
 
 ![Tilekin Studio showing Clover Cay, the painting canvas and animation timeline](docs/desktop.png)
 
 [Engine compatibility and test results](VERIFICATION.md) · [Development plan](PLAN.md) · [Separate Unity edition](https://github.com/Jaryn2/Tilekin-Studio)
 
-## Try it on Apple Silicon
+## Install
 
-Open the disk image, drag Tilekin Studio to Applications, eject the image and launch the copy. If another Studio window is open, save its project and quit before launching a second copy. The app keeps one local recovery draft per user. This is an ad-hoc signed test build without Apple notarization. A copy transferred to a different Mac may trigger a macOS warning.
+Save any open project and close the previous copy first. Studio keeps one local recovery draft per user.
+
+**Windows x64** — Run the setup executable and open Tilekin Studio from Start. Setup may need internet access to install Microsoft Edge WebView2. This preview is unsigned and Windows may display an unknown publisher warning. To remove it, close Studio and uninstall it from Apps in Windows Settings.
+
+**Apple Silicon** — Open the disk image, drag Tilekin Studio to Applications, eject the image and launch the copy. This is an ad-hoc signed test build without Apple notarization. A copy transferred to a different Mac may trigger a macOS warning.
+
+## Make your first tileset
 
 1. Start in Classic and pick a terrain. Click the book icon for ten guided lessons.
 2. Try Hollow in Test map. Paint with the pencil or erase a few squares. Arrow keys and Space work on the focused canvas. Switch to Atlas to see all 64 cells.
@@ -20,7 +31,7 @@ Open the disk image, drag Tilekin Studio to Applications, eject the image and la
 4. Select Draw to import a PNG or paint one tile. Choose the tile size first. Studio uses nearest-neighbor scaling, handles alpha as a cutout and derives borders from that source. Switching presets replaces source artwork. Undo restores it.
 5. In Workshop, adjust the outline, rim light, shading or grain. The seed changes variation placement. Color swatches represent frequent colors from frame one.
 6. Set 1–8 frames and 1–30 fps in Advanced. Use random starts or speed variation. Pause and click a frame to inspect all cells together. With reduced motion active, press Play to start.
-7. Save an editable project with Command-S, or Command-Shift-S to save a copy. Use the history icon to save named versions, compare them or reuse their color settings. Command-Z and Command-Shift-Z undo and redo edits.
+7. Use Ctrl+S to save your editable project or Ctrl+Shift+S to save a copy. Ctrl+Z undoes an edit and Ctrl+Shift+Z redoes it. On Mac, use Command in place of Ctrl. Use the history icon to save named versions, compare them or reuse their color settings.
 8. Select Export, choose one or more targets and pick a parent folder. Each target gets a README with setup instructions. Generated files in the same export folder are replaced on subsequent exports. Keep your own changes elsewhere. Use a fresh folder when reducing frame count if you need an exact loose-sprite inventory.
 9. Enable Refresh exports on Save to update generated assets after saving the current document. This selection lasts for this session. Import the updated files in the target editor as needed.
 
@@ -83,7 +94,7 @@ cargo build --release --locked
 npm run desktop -- --bundles app
 ```
 
-The last command builds a macOS bundle. For a locally signed Mac DMG, install dmgbuild 2.0.0 in a Python virtual environment and run `python3 scripts/macos.py Studio.dmg` on macOS after bundling. On Windows or Linux use `npm run desktop` for host packages. The desktop workflow can be run manually or triggered by pushing a tag matching `studio-v*`. The v0.1.0 preview was built locally on Apple Silicon.
+The last command builds a macOS bundle. For a locally signed Mac DMG, install dmgbuild 2.0.0 in a Python virtual environment and run `python3 scripts/macos.py Studio.dmg` on macOS after bundling. On Windows or Linux use `npm run desktop` for host packages. The desktop workflow can be run manually or triggered by pushing a tag matching `studio-v*`. The Mac preview was built locally on Apple Silicon. The [Windows installer workflow](.github/workflows/windows.yml) takes a desktop release tag such as `v0.1.0`, builds an x64 NSIS installer and tests it on a fresh Windows runner. It produces an artifact for review. Publishing to a release is a separate step.
 
 ### Recheck the build
 
