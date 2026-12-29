@@ -12,13 +12,20 @@ use std::{
 use wait_timeout::ChildExt;
 
 fn weave(args: &[&str], input: Vec<u8>) -> Res<Vec<u8>> {
-    let mut path = env::current_exe().map_err(err)?;
-    path.pop();
+    // Installed builds always use the adjacent renderer. Cargo may place test
+    // executables under deps/ or build/<crate>/<hash>/out/ depending on version.
+    #[cfg(not(test))]
+    let path = env::current_exe()
+        .map_err(err)?
+        .with_file_name(format!("tilekin-weave{}", env::consts::EXE_SUFFIX));
     #[cfg(test)]
-    if path.ends_with("deps") {
-        path.pop();
-    }
-    path.push(format!("tilekin-weave{}", env::consts::EXE_SUFFIX));
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("binaries")
+        .join(format!(
+            "tilekin-weave-{}{}",
+            env!("TAURI_ENV_TARGET_TRIPLE"),
+            env::consts::EXE_SUFFIX
+        ));
     let mut cmd = Command::new(path);
     #[cfg(windows)]
     {
