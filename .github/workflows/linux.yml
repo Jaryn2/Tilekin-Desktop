@@ -1,0 +1,89 @@
+name: Linux installers
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Desktop release tag
+        required: true
+        type: string
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+      - name: Check tag and Linux build dependencies
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          test "$RELEASE_TAG" = "v$(node -p 'require("./tauri.conf.json").version')"
+          test "$(uname -m)" = x86_64
+          git rev-parse HEAD
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf rpm
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm ci
+      - run: npm run build
+      - run: cargo test --release --locked
+      - name: Build packages with Linux desktop metadata
+        run: |
+          cat > "$RUNNER_TEMP/linux.json" <<'JSON'
+          {
+            "bundle": {
+              "publisher": "Jaryn2",
+              "category": "GraphicsAndDesign",
+              "shortDescription": "Pixel tileset editor for game developers",
+              "longDescription": "Paint terrain, preview animated tiles and export tilesets for ten game engines.",
+              "linux": {
+                "deb": { "depends": ["libwebkit2gtk-4.1-0", "libgtk-3-0", "libc6 (>= 2.39)"] },
+                "rpm": { "depends": ["webkit2gtk4.1", "gtk3", "glibc >= 2.39"] }
+              }
+            }
+          }
+          JSON
+          npm run desktop -- --ci --config "$RUNNER_TEMP/linux.json" --bundles deb,rpm -- --locked
+          mkdir packages
+          cp target/release/bundle/deb/*.deb target/release/bundle/rpm/*.rpm packages/
+          dpkg-deb -I packages/*.deb
+          rpm -qip packages/*.rpm
+          sha256sum packages/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-x64
+          path: packages/
+          if-no-files-found: error
+
+  verify:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [ubuntu, fedora]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-x64
+          path: packages
+      - name: Install, launch, check exports and APIs, then remove
+        run: bash scripts/test-linux.sh ${{ matrix.platform }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshot-${{ matrix.platform }}
+          path: screenshot.png
+          if-no-files-found: warn
