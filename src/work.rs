@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 #[derive(Default, Debug, Clone, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Work {
+    pub advanced: Value,
     pub values: BTreeMap<String, i32>,
     pub meta: BTreeMap<String, String>,
     pub keys: BTreeMap<u32, [i32; 4]>,
@@ -42,6 +43,29 @@ impl Work {
         self.v(k, 0) > 0
     }
     pub fn check(&self, n: u32) -> Res<()> {
+        if !self.advanced.is_null() {
+            let a = &self.advanced;
+            let parts = a["parts"].as_array().ok_or("Missing Advanced layers")?;
+            if !a["tools"].is_object()
+                || !a["library"].is_array()
+                || parts.is_empty()
+                || parts.len() > 128
+                || parts.iter().any(|p| {
+                    !p.is_object()
+                        || p["colors"].as_array().is_none_or(|c| c.len() != 6)
+                        || p["type"].as_u64().is_none_or(|v| v > 11)
+                        || p["colors"].as_array().is_some_and(|a| {
+                            a.iter().any(|v| v.as_u64().is_none_or(|n| n > 0xffffff))
+                        })
+                        || ["art", "mask"]
+                            .iter()
+                            .any(|&k| p[k].is_object() && !p[k]["pixels"].is_array())
+                })
+                || a["library"].as_array().is_some_and(|x| x.len() > 256)
+            {
+                return Err("Invalid Advanced layer stack or component library.".into());
+            }
+        }
         let invalid = |x: &Vec<i32>| {
             x.len() != n.pow(2) as usize || x.iter().any(|c| !(-1..=0xffffff).contains(c))
         };
@@ -422,7 +446,10 @@ pub fn blueprint(p: &Project) -> Value {
         }
         parts.push(part)
     }
-    if parts.is_empty() && b["parts"].as_array().is_none_or(|a| a.is_empty()) {
+    if w.advanced.is_null()
+        && parts.is_empty()
+        && b["parts"].as_array().is_none_or(|a| a.is_empty())
+    {
         let a = p.atlas();
         let n = p.size;
         let art = image::imageops::crop_imm(&a, n * 6, n * 5, n, n)
@@ -558,6 +585,7 @@ pub fn blueprint(p: &Project) -> Value {
     for k in ["reverse", "continuous", "replace", "repair"] {
         t[k] = json!(s.on(k))
     }
+    crate::advanced::overlay(p, b);
     if !v["map"].is_object() {
         v["map"] = json!({})
     }

@@ -1,4 +1,4 @@
-# Tilekin Studio 0.3.0 · permanent feature checklist
+# Tilekin Studio 0.4.0 · permanent feature checklist
 
 This inventory belongs to Desktop. A checked item means the feature has an implementation. Tests are listed by area. A check does not certify every combination, macOS dialog or target engine. Run python3 scripts/checklist.py --check after making changes. Update the inventory in ui/features.json and the evidence in scripts/checklist.py, then regenerate this file.
 
@@ -10,14 +10,18 @@ This inventory belongs to Desktop. A checked item means the feature has an imple
 - [x] Hue, saturation, darkness, all-layer color, accent frequency, roughness, edge width, seed, animation timing and collision controls are on the editor pages.
 - [x] Advanced includes Layers, Color, Style, Motion, Pixels, Build and Setup. The layer editor adds locking, random material choice, masking and additional composited layers.
 
+- [x] Advanced generates the 104 starting sets and 962 biome kit designs from editable parts. See tests/advanced.py and [Advanced coverage](ADVANCED.md).
+- [x] Type-specific drawing controls, palette transfer, single-tile edges, component reuse, motion effects, view and lighting previews, terrain relief and per-setting roll protection are in ui/advanced.tsx.
+- [x] Sample Willow Inlet and tests/roundtrip.py exercise transfer and reimport. See tests/settings.py for the exact paired rendering assertions.
+
 The Rust test classic_reference_pixels compares the generated pixels against all 12 Classic reference sheets. classic_editable_roundtrip checks edited presets through Unity design JSON and back. tests/ui.mjs checks switching while editing, material choices, color stops and all seven Advanced tabs.
 
 ## Unity comparison · 15 areas
 
 | Area | Desktop implementation | Scope and remaining differences |
 |---|---|---|
-| Procedural terrain | Classic generator, 12 extra recipes, 26 biome shortcuts | Classic base pixels tested. The larger Advanced catalog also uses captured artwork. Some original algorithms differ. |
-| Layer controls | Material library, masks, transforms, blends, travel, order and locks | Additional layers use the Desktop compositor. Some Unity part-specific sliders have no exact equivalent. |
+| Procedural terrain | Rust Classic generator, 12 recipes, 26 procedural biomes, 37 kit designs each | All 1,066 Advanced reference sheets match at 16 px. Older projects retain their baked base until conversion. |
+| Layer controls | Material library, masks, transforms, blends, travel, order and locks | Twelve Advanced part types use the native renderer. Additional Workshop layers use the Desktop compositor. |
 | Motion masks | Freeze pixels at frame one in Motion | Applied to generated tiles. Hand edits take priority. |
 | Contact animation | Motion, Playtest and StudioWorld | Assign the actor or call Step in Unity. |
 | Imported frame sequences | Horizontal or vertical strips | Two to sixteen square frames, resized to tile size. |
@@ -29,7 +33,7 @@ The Rust test classic_reference_pixels compares the generated pixels against all
 | Damage and repair | Staged hits, manual repairs, timed regrowth | Playtest and optional Unity scene component. |
 | Platformer | Ledge, rise, wall, vines, underside, ladder and collision controls | Movement preview uses simplified physics. |
 | Project conversion | Blueprint import, editable export, frozen pixel copy and Source.tilekin | Design files only. Arbitrary scenes, plugins, object references and every Unity-only property cannot round-trip. Unity sample map is 12 × 9. |
-| Tutorials and examples | 42 individual lessons, 24 guided paths, four sample projects | Shared tasks are regrouped for Desktop. The full Unity example archive is separate. |
+| Tutorials and examples | 42 individual lessons, 24 guided paths, five sample projects | Shared tasks are regrouped for Desktop. The full Unity example archive is separate. |
 | Runtime integration | Ten engine exporters plus Universal, Unity importer and scene script | Engines differ in supported behavior. Native execution of every engine remains unverified. |
 
 ## Ten groups of ten
@@ -207,8 +211,8 @@ See `src/maps.rs` and `tests/features.py`.
 ## Open verification
 
 - [ ] Exercise native file pickers, drag installation and first launch on another Mac.
-- [ ] Rebuild and test Windows and Linux installers for 0.3.0.
+- [ ] Rebuild and test Windows and Linux installers for 0.4.0.
 - [ ] Test the updated Sprite importer in Unity 6000.3 and test remaining adapters inside their editors.
-- [ ] Compare the wider Advanced catalog, every layer-specific parameter and engine runtime side by side.
+- [ ] Check remaining parameter combinations, editor-only features and engine runtimes side by side. See ADVANCED.md for the tested subset.
 - [ ] Run each complete guided path with a first-time user. Browser coverage includes all lesson destinations and one full guided sequence.
 - [ ] Verify a hosted Codex request separately. The local REST and MCP tests do not contact a hosted service.

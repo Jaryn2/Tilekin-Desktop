@@ -9,6 +9,7 @@ if image.exists():
     raise FileExistsError(image)
 if not app.is_dir():
     raise FileNotFoundError(app)
+subprocess.run(['codesign','--force','--sign','-','--timestamp=none',str(app / 'Contents/MacOS/tilekin-weave')],check=True)
 subprocess.run(['codesign','--force','--sign','-','--timestamp=none',str(app)],check=True)
 subprocess.run(['codesign','--verify','--deep','--strict','--verbose=2',str(app)],check=True)
 dmgbuild.build_dmg(str(image), 'Tilekin Studio', settings={

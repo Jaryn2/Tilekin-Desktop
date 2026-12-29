@@ -1,3 +1,4 @@
+import { layers } from "./layers.mjs";
 import { chromium } from "playwright-core";
 import { execFileSync } from "node:child_process";
 import { createServer } from "node:http";
@@ -151,11 +152,11 @@ try {
     await t.getByLabel("Surface material", { exact: true }).isDisabled(),
     true,
   );
-  await click("Lock Surface material");
-  await click("Toggle Surface");
+  await click("Unlock Surface material");
+  await t.getByLabel("Toggle Surface").click();
   await waitForDraft();
-  assert.equal(draft.studio.work.values.hideSurface, 1);
-  await click("Toggle Surface");
+  assert.equal(draft.studio.work.advanced.parts[1].visible, false);
+  await t.getByLabel("Toggle Surface").click();
   await click("Base");
   assert.equal(
     await t.getByRole("slider", { name: "Darkness", exact: true }).inputValue(),
@@ -184,6 +185,18 @@ try {
   await click("Advanced");
   await waitForDraft();
   await t.screenshot({ path: "../advanced-default.png" });
+  await layers(
+    t,
+    click,
+    waitForDraft,
+    () => draft.studio.work.advanced,
+    errors,
+  );
+  if (process.env.LAYERS_ONLY) {
+    await b.close();
+    server.close();
+    process.exit(0);
+  }
   await click("Classic");
   console.log("Shared editing and seven Advanced sections passed");
   await click("Frostfall");

@@ -28,6 +28,9 @@ jobs:
             throw 'Expected a matching desktop version tag and an x64 runner.'
           }
           git rev-parse HEAD
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
       - uses: actions/setup-node@v4
         with:
           node-version: 22

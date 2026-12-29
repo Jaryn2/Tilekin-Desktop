@@ -154,7 +154,7 @@ impl Studio {
                 .effects
                 .iter()
                 .any(|(k, v)| k.len() > 48 || !(-100..=0xffffff).contains(v))
-            || self.palette.len() > 64
+            || self.palette.len() > 256
             || self.palette.iter().any(|x| !(0..=0xffffff).contains(x))
             || self.notes.len() > 8192
             || self.footstep.len() > 128
@@ -884,8 +884,8 @@ impl Project {
         }
         Ok(())
     }
-    pub fn inspect(&self) -> Value {
-        let a = self.atlas();
+    pub fn inspect(&self) -> Res<Value> {
+        let a = self.render()?;
         let n = self.size;
         let mut seams = vec![];
         let mut empty = vec![];
@@ -920,7 +920,9 @@ impl Project {
                 moving.push(k)
             }
         }
-        json!({"seams":seams,"empty":empty,"moving":moving,"bytes":png(&a).len(),"coverage":self.coverage(),"timeline":self.timeline(),"imported":self.legacy.is_some(),"layers":self.studio.layers.len(),"edits":self.studio.edits.len()})
+        Ok(
+            json!({"seams":seams,"empty":empty,"moving":moving,"bytes":png(&a).len(),"coverage":self.coverage(),"timeline":self.timeline(),"imported":self.legacy.is_some(),"layers":self.studio.layers.len()+self.studio.work.advanced["parts"].as_array().map_or(0,Vec::len),"edits":self.studio.edits.len()}),
+        )
     }
 }
 // Keep the logical atlas independent of sheet presentation and engine IDs.

@@ -8,3 +8,7 @@ gen/
 __pycache__/
 preview.png
 exports.png
+
+/renderer/bin/
+/renderer/obj/
+/binaries/

@@ -77,6 +77,7 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
   }
 
   function go(k: string) {
+    if(k==="Advanced"){setMode("Advanced");return}
     section(k);
     setMode("Workshop");
     teach(-1);
@@ -126,6 +127,13 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
   const change = (delta: Partial<Project>, merge = "") => {
     const h = hist.current,
       n = { ...cur.current, ...delta };
+    if (
+      !delta.schema &&
+      !delta.size &&
+      (delta.source !== undefined || delta.preset !== undefined) &&
+      n.studio.work.advanced
+    )
+      n.studio = { ...n.studio, work: { ...n.studio.work, advanced: null } };
     if (
       !delta.schema &&
       (delta.source !== undefined || delta.preset !== undefined) &&
@@ -1019,7 +1027,7 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
         {linked ? (
           <button onClick={() => show("Connect")}>Local session active</button>
         ) : (
-          <span>{live.on ? "Sync on · " : ""}Tilekin Studio · 0.3 preview</span>
+          <span>{live.on ? "Sync on · " : ""}Tilekin Studio · 0.4 preview</span>
         )}
       </footer>
       {busy && (

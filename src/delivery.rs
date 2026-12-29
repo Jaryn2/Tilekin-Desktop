@@ -16,13 +16,13 @@ pub fn preview(p: &Project, op: &str, a: &Value) -> Res<Value> {
             let n = p.size;
             let mut q = p.clone();
             q.frames = 1;
-            let src = q.atlas();
+            let src = q.render()?;
             let tile = crop_imm(&src, 6 * n, 5 * n, n, n).to_image();
             Ok(
                 json!({"images":(0..4).map(|k|enc(&maps::light(&q,&tile,k))).collect::<Vec<_>>(),"base":enc(&tile)}),
             )
         }
-        "batch" => Ok(maps::batch(p)),
+        "batch" => maps::batch(p),
         "reference" => maps::reference(a),
         _ => Err("Unknown tool".into()),
     }
@@ -75,7 +75,7 @@ pub fn write(p: &Project, kind: &str, folder: &Path) -> Res<()> {
             let mut bundle = work::blueprint(p);
             save("Editable.json", &serde_json::to_vec(&bundle).map_err(err)?)?;
             let n = p.size;
-            let atlas = p.atlas();
+            let atlas = p.render()?;
             let mut cells = vec![];
             for f in 0..p.frames {
                 for k in 0..64 {
@@ -102,7 +102,7 @@ pub fn write(p: &Project, kind: &str, folder: &Path) -> Res<()> {
                     p.name.chars().take(40).collect::<String>(),
                     i + 1
                 );
-                save(&format!("Look-{:02}.png", i + 1), &png(&q.atlas()))?;
+                save(&format!("Look-{:02}.png", i + 1), &png(&q.render()?))?;
                 save(
                     &format!("Look-{:02}.tilekin", i + 1),
                     &serde_json::to_vec(&work::clean(&q)).map_err(err)?,
@@ -114,7 +114,7 @@ pub fn write(p: &Project, kind: &str, folder: &Path) -> Res<()> {
             &serde_json::to_vec(&work::clean(p)).map_err(err)?,
         )?,
         _ => {
-            let atlas = p.atlas();
+            let atlas = p.render()?;
             if kind == "pack" {
                 save("Atlas.png", &png(&atlas))?;
                 save("Preview.png", &png(&sheet(p, &atlas)))?;
@@ -162,7 +162,7 @@ pub fn library(path: &Path, op: &str, a: &Value) -> Res<Value> {
         "install" => {
             let p = work::clean(&Project::read(a["project"].clone())?);
             let thumb = enc(&image::imageops::thumbnail(
-                &sheet(&p, &p.atlas()),
+                &sheet(&p, &p.render()?),
                 144,
                 108,
             ));

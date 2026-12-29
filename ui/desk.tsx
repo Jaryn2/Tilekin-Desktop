@@ -1156,9 +1156,9 @@ function Quality({ p, change, go, tile, v, report }: Props) {
       </p>
       <h2>Project compatibility</h2>
       <p>
-        {s.layers.length} layers · {Object.keys(s.edits).length} custom frames ·{" "}
-        {s.locked.length} locks · {v.data.coverage.overlap.length} overlapping
-        rule masks
+        {s.layers.length + (s.work.advanced?.parts.length ?? 0)} layers ·{" "}
+        {Object.keys(s.edits).length} custom frames · {s.locked.length} locks ·{" "}
+        {v.data.coverage.overlap.length} overlapping rule masks
       </p>
       {p.legacy != null && (
         <p>

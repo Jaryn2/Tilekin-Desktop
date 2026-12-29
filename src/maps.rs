@@ -76,21 +76,21 @@ pub fn variant(p: &Project, id: u32) -> Project {
     }
     q
 }
-pub fn batch(p: &Project) -> Value {
+pub fn batch(p: &Project) -> Res<Value> {
     let mut q = p.clone();
     q.frames = 1;
     let n = q.size;
     let tiles:Vec<_>=(0..p.studio.work.num("count",12,2,36)as u32).map(|i|{
- let v=variant(&q,i);let a=v.atlas();
+ let v=variant(&q,i);let a=v.render()?;
  let mut tile=RgbaImage::new(n*3,n*3);
  for(j,k)in [28u32,30,7,124,255,199,112,225,193].iter().enumerate(){
  let k=table(8)[*k as usize]as u32;
  let s=image::imageops::crop_imm(&a,k%8*n,k/8*n,n,n).to_image();
  image::imageops::replace(&mut tile,&s,(j%3)as i64*n as i64,(j/3)as i64*n as i64);
  }
- json!({"image":enc(&tile),"seed":v.seed,"grain":v.grain,"brightness":v.brightness,"hue":v.hue})
- }).collect();
-    json!(tiles)
+ Ok(json!({"image":enc(&tile),"seed":v.seed,"grain":v.grain,"brightness":v.brightness,"hue":v.hue}))
+ }).collect::<Res<_>>()?;
+    Ok(json!(tiles))
 }
 pub fn reference(args: &Value) -> Res<Value> {
     let samples: Vec<i32> = serde_json::from_value(args["pixels"].clone()).map_err(err)?;

@@ -2,6 +2,7 @@
     all(not(debug_assertions), target_os = "windows"),
     windows_subsystem = "windows"
 )]
+mod advanced;
 mod ase;
 mod automation;
 mod catalog;
@@ -217,7 +218,7 @@ async fn action(app: tauri::AppHandle, op: String, args: Value) -> Res<Value> {
             .await
             .map_err(err)?
         }
-        "region" | "building" | "lights" | "batch" | "reference" => {
+        "advanced" | "region" | "building" | "lights" | "batch" | "reference" => {
             tauri::async_runtime::spawn_blocking(move || automation::operation(&op, args))
                 .await
                 .map_err(err)?
@@ -266,6 +267,34 @@ async fn action(app: tauri::AppHandle, op: String, args: Value) -> Res<Value> {
                 .map_err(|_| "Choose a Tilekin style JSON file. For designs, use File → Open.")?;
             a.check()?;
             Ok(json!(a))
+        }
+        "shareDesign" | "savePalette" => {
+            let (name, data) = if op == "shareDesign" {
+                let p = project()?;
+                (format!("{}.json", safe(&p.name)), work::blueprint(&p))
+            } else {
+                let a = args["colors"].as_array().ok_or("Missing palette")?;
+                if a.is_empty()
+                    || a.len() > 256
+                    || a.iter().any(|v| v.as_u64().is_none_or(|n| n > 0xffffff))
+                {
+                    return Err("Use 1 to 256 RGB colors".into());
+                }
+                ("Palette.json".to_owned(), json!({"colors":a}))
+            };
+            let Some(f) = rfd::AsyncFileDialog::new()
+                .add_filter("Tilekin JSON", &["json"])
+                .set_file_name(name)
+                .save_file()
+                .await
+            else {
+                return Ok(Value::Null);
+            };
+            if f.path().extension().is_none_or(|v| v != "json") {
+                return Err("Choose a .json filename.".into());
+            }
+            export::atomic(f.path(), &serde_json::to_vec_pretty(&data).map_err(err)?)?;
+            Ok(json!(f.path()))
         }
         "exportStyle" => {
             let p = project()?;
@@ -382,9 +411,9 @@ async fn action(app: tauri::AppHandle, op: String, args: Value) -> Res<Value> {
             };
             let bytes = if img {
                 if p.studio.on("hollow") {
-                    png(&studio::hollow(&p.atlas()))
+                    png(&studio::hollow(&p.render()?))
                 } else {
-                    png(&p.atlas())
+                    png(&p.render()?)
                 }
             } else {
                 serde_json::to_vec(&p).map_err(err)?

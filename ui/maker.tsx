@@ -1,7 +1,8 @@
+import { Layers, Shelf, AdvancedOptions } from "./advanced";
 import { Lock, Unlock } from "lucide-react";
 import React, { useState, useRef, useEffect } from "react";
 import { type Tools, times } from "./studio";
-import { color, type Project } from "./model";
+import { api, color, type Project } from "./model";
 import { Workshop } from "./workshop";
 import { Desk } from "./desk";
 import library from "./library.json";
@@ -69,10 +70,46 @@ function Slider({
   );
 }
 export function Maker(props: Options) {
-  const { p, change, go, advanced, tab, showTab, report } = props;
+  // A read-only projection keeps opening a tab out of project history.
+  // The first actual Advanced edit commits the projected stack as one undo step.
+  const { go, advanced, tab, showTab, report } = props;
+  const [projection, project] = useState<{
+    source: Project;
+    result: Project;
+  }>();
+  const source = props.p;
+  const projectClassic =
+    advanced &&
+    !source.studio.work.advanced &&
+    !source.source.length &&
+    !source.studio.work.sequence.length &&
+    !source.studio.work.values.recipe &&
+    source.preset < 12 &&
+    (!source.legacy || !!source.studio.work.values.classic);
+  useEffect(() => {
+    if (!projectClassic) return;
+    let live = true;
+    api<Project>("advanced", { kind: "convert", index: 0, project: source })
+      .then((result) => {
+        if (live) project({ source, result });
+      })
+      .catch((e) => {
+        if (live) report(String(e));
+      });
+    return () => {
+      live = false;
+    };
+  }, [projectClassic, source]);
+  const p =
+    projectClassic && projection?.source === source
+      ? projection.result
+      : source;
+  const change: Tools["change"] = (delta, merge) =>
+    props.change(p === source ? delta : { ...p, ...delta }, merge);
+
   const [layer, focus] = useState(0),
     [all, global] = useState(false),
-    [shelf, browse] = useState("Starting sets");
+    [partIndex, selectPart] = useState(1);
   const panel = useRef<HTMLElement>(null);
   useEffect(() => {
     panel.current?.scrollTo(0, 0);
@@ -83,6 +120,7 @@ export function Maker(props: Options) {
     k = Math.min(p.preset, 11),
     preset = classic.presets[k];
   const foreign = !!(
+    w.advanced ||
     (p.legacy && !e.classic) ||
     p.source.length ||
     w.sequence.length ||
@@ -91,6 +129,7 @@ export function Maker(props: Options) {
     e.recipe
   );
   const tools = { p, change, go, report };
+  const pro = { ...tools, index: partIndex, select: selectPart, tab: showTab };
   const inline = (page: string) => (
     <Workshop
       key={page}
@@ -470,7 +509,15 @@ export function Maker(props: Options) {
       </button>
     </>
   );
-  const common = foreign ? (
+  const common = w.advanced ? (
+    <Layers
+      {...pro}
+      tab={(v) => {
+        if (!advanced) go("Advanced");
+        showTab(v);
+      }}
+    />
+  ) : foreign ? (
     <>
       <div className="makerTitle">
         <h2>
@@ -578,19 +625,34 @@ export function Maker(props: Options) {
         <>
           <div className="makerTitle">
             <h2>Platformer</h2>
-            <label className="toggle">
-              Wall color
-              <input
-                type="color"
-                value={color(p.ground)}
-                onChange={(ev) =>
-                  change(
-                    { ground: parseInt(ev.target.value.slice(1), 16) },
-                    "wall",
-                  )
-                }
-              />
-            </label>
+            {!w.advanced ? (
+              <label className="toggle">
+                Wall color
+                <input
+                  type="color"
+                  value={color(p.ground)}
+                  onChange={(ev) =>
+                    change(
+                      { ground: parseInt(ev.target.value.slice(1), 16) },
+                      "wall",
+                    )
+                  }
+                />
+              </label>
+            ) : (
+              <button
+                onClick={() => {
+                  const i = w.advanced!.parts.findIndex((l) => l.type === 5);
+                  if (i !== -1) {
+                    selectPart(i);
+                    showTab("Layers");
+                    panel.current?.scrollTo(0, 0);
+                  } else report("Under Layers, choose Wall and click + Add.");
+                }}
+              >
+                Wall settings
+              </button>
+            )}
           </div>
           {inline("Shape")}
         </>
@@ -598,7 +660,7 @@ export function Maker(props: Options) {
       {view === "road" && (
         <Slider
           name="Path width"
-          lo={5}
+          lo={15}
           hi={100}
           value={s.effects.roadWidth ?? 55}
           set={(roadWidth) => fx({ roadWidth })}
@@ -681,76 +743,45 @@ export function Maker(props: Options) {
   return (
     <main className="maker">
       <div className="paintPane">
-        <div className="makerTitle">
-          <h2>{advanced ? p.name : "Starting sets"}</h2>
-          <div className="line">
-            <button onClick={() => go("Collection")}>Browse 26 biomes</button>
-            <button
-              onClick={() =>
-                update({ classic: 1 }, "", {
-                  seed: Math.floor(Math.random() * 10000000),
-                })
-              }
-            >
-              New seed
-            </button>
-          </div>
-        </div>
-        {advanced && (
-          <div className="makerTabs">
-            {["Starting sets", "Templates", "Looks"].map((item) => (
-              <button
-                key={item}
-                aria-pressed={item === shelf}
-                onClick={() => browse(item)}
-              >
-                {item}
-              </button>
-            ))}
-          </div>
-        )}
-        <div className="miniSets" id="terrain">
-          {advanced && shelf === "Templates"
-            ? ["Ground", "Path", "Platform", "Isometric"].map((title, i) => (
+        {advanced ? (
+          <Shelf {...pro} view={view} layout={layout} />
+        ) : (
+          <>
+            <div className="makerTitle">
+              <h2>{advanced ? p.name : "Starting sets"}</h2>
+              <div className="line">
+                <button onClick={() => go("Collection")}>
+                  Browse 26 biomes
+                </button>
                 <button
-                  key={title}
-                  aria-label={"Use " + title + " template"}
-                  aria-pressed={
-                    view === ["terrain", "road", "platform", "iso"][i]
-                  }
                   onClick={() =>
-                    layout(["terrain", "road", "platform", "iso"][i])
+                    update({ classic: 1 }, "", {
+                      seed: Math.floor(Math.random() * 10000000),
+                    })
                   }
                 >
-                  {title}
+                  New seed
                 </button>
-              ))
-            : advanced && shelf === "Looks"
-              ? classic.ramps.slice(0, 12).map((a, i) => (
-                  <button
-                    key={i}
-                    title={classic.names[0][i]}
-                    aria-label={"Palette " + classic.names[0][i]}
-                    onClick={() => change({ studio: { ...s, palette: a } })}
-                  >
-                    {a.map((c) => (
-                      <i key={c} style={{ background: color(c) }} />
-                    ))}
-                  </button>
-                ))
-              : library.sets.map((t, i) => (
-                  <button
-                    title={t.name}
-                    aria-label={t.name}
-                    key={t.name}
-                    aria-pressed={!foreign && i === k}
-                    onClick={() => pick(i)}
-                  >
-                    <img alt="" src={props.images[i]} />
-                  </button>
-                ))}
-        </div>
-        {props.children}
+              </div>
+            </div>
+            <div className="miniSets" id="terrain">
+              {library.sets.map((t, i) => (
+                <button
+                  title={t.name}
+                  aria-label={t.name}
+                  key={t.name}
+                  aria-pressed={!foreign && i === k}
+                  onClick={() => pick(i)}
+                >
+                  <img alt="" src={props.images[i]} />
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+        {p !== source && React.isValidElement<{ p: Project }>(props.children)
+          ? React.cloneElement(props.children, { p })
+          : props.children}
         <div className="layouts">
           {["Islands", "Path", "Hollow", "Fill", "Clear"].map((title, i) => (
             <button
@@ -858,6 +889,7 @@ export function Maker(props: Options) {
           </>
         ) : tab === "Color" ? (
           <>
+            {w.advanced && <Layers {...pro} colors />}
             {!foreign && tones}
             {colorControls}
             {inline("Color")}
@@ -866,6 +898,7 @@ export function Maker(props: Options) {
         ) : tab === "Style" ? (
           <>
             <ArtEditor {...tools} />
+            {w.advanced && <AdvancedOptions {...tools} section={tab} />}
             {inline("Details")}
             {inline("Environment")}
             {inline("Transitions")}
@@ -873,6 +906,7 @@ export function Maker(props: Options) {
         ) : tab === "Motion" ? (
           <>
             {animation}
+            {w.advanced && <AdvancedOptions {...tools} section={tab} />}
             {desktop("Animation")}
             {desktop("Motion")}
           </>
@@ -882,12 +916,14 @@ export function Maker(props: Options) {
           <>
             {rules}
             {props.project}
+            {w.advanced && <AdvancedOptions {...tools} section={tab} />}
             {desktop("Export")}
             {desktop("Rules")}
           </>
         ) : (
           <>
             {name}
+            {w.advanced && <AdvancedOptions {...tools} section={tab} />}
             {seed}
             {shape}
             {inline("Physics")}

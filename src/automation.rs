@@ -104,6 +104,7 @@ pub fn proposal(mut p: Project, text: &str, online: bool) -> Res<Project> {
         }
         if edits["preset"] != p.preset {
             base["studio"]["effects"]["catalog"] = json!(0);
+            base["studio"]["work"]["advanced"] = Value::Null;
             base["studio"]["work"]["values"]["recipe"] = json!(0);
             base["studio"]["work"]["sequence"] = json!([]);
             base["source"] = json!([])
@@ -128,6 +129,7 @@ pub fn proposal(mut p: Project, text: &str, online: bool) -> Res<Project> {
     for (i, tags) in names.iter().enumerate() {
         if tags.split('|').any(|k| q.contains(k)) {
             p.studio.effects.remove("catalog");
+            p.studio.work.advanced = Value::Null;
             p.preset = i;
             p.studio.work.values.remove("recipe");
             p.studio.work.sequence.clear();
@@ -246,11 +248,19 @@ pub fn operation(name: &str, args: Value) -> Res<Value> {
             .studio
             .junction
             .render(p.size, args["frame"].as_u64().unwrap_or(0) as u32)))),
-        "preview" => Ok(p.preview()),
-        "inspect" => Ok(p.inspect()),
+        "advanced" => Ok(json!(crate::advanced::select(
+            &p,
+            args["kind"].as_str().unwrap_or("preset"),
+            args["index"].as_u64().unwrap_or(0) as usize
+        )?)),
+        "preview" => p.preview(
+            args["season"].as_u64().unwrap_or(1) as u32,
+            args["light"].as_u64().unwrap_or(0) as u32,
+        ),
+        "inspect" => p.inspect(),
         "palette" => {
             let mut counts = std::collections::BTreeMap::new();
-            for c in p.atlas().pixels() {
+            for c in p.render()?.pixels() {
                 let k = crate::studio::rgb(*c);
                 if k >= 0 {
                     *counts.entry(k).or_insert(0usize) += 1
@@ -274,7 +284,7 @@ pub fn operation(name: &str, args: Value) -> Res<Value> {
             Ok(json!({"coverage":p.coverage(),"lookup":p.lookup(),"custom":p.studio.custom}))
         }
         "describe" => Ok(
-            json!({"name":p.name,"layers":p.studio.layers,"rules":p.rules,"view":p.view,"size":p.size,"frames":p.frames,"timeline":p.timeline(),"targets":TARGETS}),
+            json!({"name":p.name,"advanced":p.studio.work.advanced,"layers":p.studio.layers,"rules":p.rules,"view":p.view,"size":p.size,"frames":p.frames,"timeline":p.timeline(),"targets":TARGETS}),
         ),
         "patch" => {
             let mut value = json!(p);
@@ -462,7 +472,7 @@ pub fn cli(args: &[String]) -> Res<()> {
             let p = Project::read(
                 serde_json::from_slice(&fs::read(&args[2]).map_err(err)?).map_err(err)?,
             )?;
-            export::atomic(Path::new(&args[3]), &png(&p.atlas()))?
+            export::atomic(Path::new(&args[3]), &png(&p.render()?))?
         }
         "rpc" => {
             let v: Value = serde_json::from_reader(std::io::stdin()).map_err(err)?;

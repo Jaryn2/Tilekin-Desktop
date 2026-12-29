@@ -1,12 +1,12 @@
-# Tilekin Studio 0.3.0 preview
+# Tilekin Studio 0.4.0 preview
 
 Standalone Rust and Tauri desktop editor with a React and TypeScript interface. It runs without a game engine. The Unity package remains a separate product. Studio never discovers, updates or installs into existing game projects automatically.
 
-[0.3 guide and verification](PREVIEW-03.md) · [Permanent feature checklist](FEATURES.md) · [Try Ember Quay](Samples/Ember%20Quay.tilekin) · [Plan](PLAN-03.md)
+[Advanced editor and verification](ADVANCED.md) · [Willow Inlet sample](Samples/Willow%20Inlet.tilekin) · [0.3 guide](PREVIEW-03.md) · [Permanent feature checklist](FEATURES.md) · [Try Ember Quay](Samples/Ember%20Quay.tilekin) · [Plan](PLAN-03.md)
 
 ![Classic editor with editable material layers](docs/classic03.png)
 
-![Advanced editor with the same terrain and settings](docs/advanced03.png)
+![Advanced editor with editable terrain layers](docs/advanced04.png)
 
 ![Workshop transition brushes and editable test grid](docs/junctions.png)
 
@@ -60,7 +60,7 @@ Open Tilekin Studio from the applications menu or run `tilekin-studio` as your r
 
 Open Samples/Clover Cay.tilekin using the in-app File menu. A .tilekin file includes appearance, source pixels, animation, map cells, dimensions, seed and rules. On Mac, Studio stores the recovery draft and named snapshots in the Application Support folder for studio.tilekin.desktop. A recovered draft prompts for a save location. Save a separate project file for durable work.
 
-File → Open .tilekin or Unity JSON supports the blueprint and map JSON from Tilekin for Unity. The importer preserves the source JSON in the legacy field and translates compatible values. It approximates biome presets. Object references, external materials, custom layer stacks and overrides require manual review. Use a .tilekin file for the desktop copy. Unity .asset files are outside this importer.
+File → Open .tilekin or Unity JSON supports the blueprint and map JSON from Tilekin for Unity. The importer preserves the source JSON in the legacy field and translates compatible values. Advanced biome presets use editable procedural parts. Object references, external materials, custom layer stacks and overrides require manual review. Use a .tilekin file for the desktop copy. Unity .asset files are outside this importer.
 
 ## Optional AI
 
@@ -103,7 +103,7 @@ Terrain.json version 1 uses w by h row-major cells from the top left. Atlas.png 
 
 ## Development
 
-Use Rust stable, Node 22, npm and the Tauri 2 platform build dependencies. The web interface requires the native command bridge. The source archive includes lockfiles, original reference art, test fixtures, engine templates, packaging scripts and a CI workflow.
+Use Rust stable, Node 22, npm, the Tauri 2 platform build dependencies and .NET 8 SDK with NativeAOT prerequisites. Use Xcode command line tools on macOS, the Visual Studio C++ workload on Windows, or clang and zlib development headers on Linux. Cargo builds and packages the standalone native Advanced renderer. The web interface requires the native command bridge. The source archive includes lockfiles, original reference art, test fixtures, engine templates, packaging scripts and a CI workflow.
 
 ```sh
 npm ci
@@ -135,7 +135,7 @@ node tests/adapters.mjs QA
 The file checks need Pillow and pytiled-parser. The UI harness supplies file-dialog stubs, sends rendering and proposal requests to Rust, and needs Chrome. To test the Phaser 3 scene, run tests/phaser.mjs with Node, the path to phaser.js and the path to QA/Phaser. The optional ignored Rust test codex_preview sends a real synthetic request to the signed-in account. See VERIFICATION.md for the checks performed and the remaining limits.
 
 
-### Desktop 0.3 verification
+### Desktop verification
 
 The feature list shown in Workshop also drives FEATURES.md. Regenerate with python3 scripts/checklist.py. CI checks for drift. To regenerate the material thumbnails after changing the Classic renderer, run cargo test --release generate_picker -- --ignored before building the interface.
 

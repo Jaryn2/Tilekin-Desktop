@@ -147,13 +147,13 @@ pub fn export(p: &Project, root: &Path, targets: &[String]) -> Res<()> {
         }
     }
     fs::create_dir_all(root).map_err(err)?;
-    let a = p.atlas();
+    let a = p.render()?;
     let raw = png(&a);
     let ids = p.indices();
     let n = p.size;
     let seq = p.timeline();
     let timing = p.timing();
-    let mut meta = json!({"junction":{"surfaces":p.studio.junction.surfaces.iter().map(|a|json!({"pixels":a})).collect::<Vec<_>>(),"pairs":p.studio.junction.pairs,"sides":p.studio.junction.sides,"fps":p.studio.junction.fps,"map":p.studio.junction.map},"version":1,"size":n,"frames":p.frames,"fps":p.fps,"seed":p.seed,"random":p.random,"spread":p.spread,"w":p.w,"h":p.h,"view":p.view,"ids":ids,"timeline":seq,"lookup":p.lookup(),"automatic":table(p.rules),"custom":p.studio.custom,"patch":p.studio.get("patch"),"offset":p.studio.get("offset"),"diagonal":p.studio.on("diagonal"),"separate":p.studio.on("separate"),"useHollow":p.studio.on("hollow"),"collision":p.studio.effects.get("collision").copied().unwrap_or(1),"shapes":p.studio.shapes,"physics":p.studio.effects,"footstep":p.studio.footstep,"rules":p.rules,"weights":p.studio.weights,"freeze":p.studio.on("freeze"),"only":p.studio.on("only"),"fixedFill":p.studio.on("fixed"),"hollow":crate::studio::hollow_slots(),"masks":masks()});
+    let mut meta = json!({"junction":{"surfaces":p.studio.junction.surfaces.iter().map(|a|json!({"pixels":a})).collect::<Vec<_>>(),"pairs":p.studio.junction.pairs,"sides":p.studio.junction.sides,"fps":p.studio.junction.fps,"map":p.studio.junction.map},"version":1,"size":n,"ppu":p.studio.work.advanced["ppu"].as_u64().unwrap_or_default().min(4096),"frames":p.frames,"fps":p.fps,"seed":p.seed,"random":p.random,"spread":p.spread,"w":p.w,"h":p.h,"view":p.view,"ids":ids,"timeline":seq,"lookup":p.lookup(),"automatic":table(p.rules),"custom":p.studio.custom,"patch":p.studio.get("patch"),"offset":p.studio.get("offset"),"diagonal":p.studio.on("diagonal"),"separate":p.studio.on("separate"),"useHollow":p.studio.on("hollow"),"collision":p.studio.effects.get("collision").copied().unwrap_or(1),"shapes":p.studio.shapes,"physics":p.studio.effects,"footstep":p.studio.footstep,"rules":p.rules,"weights":p.studio.weights,"freeze":p.studio.on("freeze"),"only":p.studio.on("only"),"fixedFill":p.studio.on("fixed"),"hollow":crate::studio::hollow_slots(),"masks":masks()});
     meta.as_object_mut()
         .unwrap()
         .extend(timing.as_object().unwrap().clone());
@@ -366,7 +366,7 @@ pub fn export(p: &Project, root: &Path, targets: &[String]) -> Res<()> {
 
 pub fn tile_gif(p: &Project, k: u32) -> Res<Vec<u8>> {
     let mut b = vec![];
-    let a = p.atlas();
+    let a = p.render()?;
     let n = p.size;
     {
         let mut g = GifEncoder::new(&mut b);

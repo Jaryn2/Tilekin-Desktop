@@ -90,7 +90,10 @@ def test_files(root):
     call("render",root/'variants/Look-02.tilekin',root/'again.png')
     assert (root/'again.png').read_bytes()==(root/'variants/Look-02.png').read_bytes()
     assert json.loads((root/'world/Region.json').read_text())==preview("region")["map"]
-    assert json.loads((root/'unity/Source.tilekin').read_text())==project
+    # 0.3 projects acquire the optional procedural stack on their first 0.4 save.
+    expected=json.loads(json.dumps(project))
+    expected['studio']['work'].setdefault('advanced',None)
+    assert json.loads((root/'unity/Source.tilekin').read_text())==expected
     for name in ['Editable','Pixel copy']:
         call("render",root/'unity'/(name+'.json'),root/(name+'.png'))
     engine=root/'engine'

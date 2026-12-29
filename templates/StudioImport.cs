@@ -8,7 +8,7 @@ using System.Linq;
 namespace TilekinDesktop {
     public static class StudioImport {
         [System.Serializable] public class Data {
-            public int size, frames, fps, spread;
+            public int size, ppu, frames, fps, spread;
             public uint seed;
             public bool flow;
             public int flowX, flowY, phase, delay, playChance=100;
@@ -54,7 +54,7 @@ namespace TilekinDesktop {
             var ti=(TextureImporter)AssetImporter.GetAtPath(image);
             if(!ti||d.frames<1||d.frames>16||d.size<8||d.size>64)throw new System.ArgumentException("Invalid Tilekin atlas.");
             ti.textureType=TextureImporterType.Sprite;ti.spriteImportMode=SpriteImportMode.Multiple;
-            ti.spritePixelsPerUnit=d.size;ti.textureCompression=TextureImporterCompression.Uncompressed;
+            ti.spritePixelsPerUnit=d.ppu>0?d.ppu:d.size;ti.textureCompression=TextureImporterCompression.Uncompressed;
             ti.filterMode=FilterMode.Point;ti.mipmapEnabled=false;ti.npotScale=TextureImporterNPOTScale.None;
             ti.maxTextureSize=8192;
             var factories=new SpriteDataProviderFactories();factories.Init();

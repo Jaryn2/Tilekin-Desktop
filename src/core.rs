@@ -268,6 +268,14 @@ impl Project {
                 }
             }
             p.migrate(d)?;
+            if d["parts"][0]["noise"].is_number()
+                && (d["parts"][0]["classic"] != true || d["parts"][0]["mask"].is_object())
+            {
+                p.studio.work.advanced = crate::advanced::capture(d);
+                p.studio.layers.clear();
+                p.source.clear();
+                p.brightness = num("brightness", 0).clamp(-100, 100) as i32;
+            }
             p.legacy = Some(v);
             p
         } else {
@@ -324,7 +332,8 @@ impl Project {
                         m |= 1 << j
                     }
                 }
-                if lut[m] == 46
+                if self.studio.work.advanced["randomFill"] != false
+                    && lut[m] == 46
                     && (self.rules == 0
                         || !self.studio.on("fixed")
                             && !self.studio.on("only")
@@ -504,8 +513,10 @@ impl Project {
         work.finish(self, &mut out);
         out
     }
-    pub fn preview(&self) -> Value {
-        json!({"timing":self.timing(),"image":enc(&self.atlas()),"ids":self.indices(),"timeline":self.timeline(),"lookup":self.lookup(),"coverage":self.coverage(),"hollow":crate::studio::hollow_slots()})
+    pub fn preview(&self, season: u32, phase: u32) -> Res<Value> {
+        Ok(
+            json!({"timing":self.timing(),"image":enc(&self.render_light(season,phase)?),"ids":self.indices(),"timeline":self.timeline(),"lookup":self.lookup(),"coverage":self.coverage(),"hollow":crate::studio::hollow_slots()}),
+        )
     }
 }
 #[cfg(test)]

@@ -32,6 +32,7 @@ pub fn kit(p: &Project, biome: usize, folder: &Path) -> Res<()> {
         q.preset = 0;
         q.source.clear();
         q.studio.work.sequence.clear();
+        q.studio.work.advanced = Value::Null;
         q.studio.work.values.remove("recipe");
         q.legacy = None;
         q.studio.order.clear();

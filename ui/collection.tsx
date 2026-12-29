@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import catalog from "./catalog.json";
 import { type Tools, type Layer, newLayer, times } from "./studio";
-import { api, color } from "./model";
+import { api, color, type Project } from "./model";
 export const materials = new URL("./materials.png", import.meta.url).href;
 const decor = new URL("./decor.png", import.meta.url).href;
 export async function sample(url: string, i: number, n: number) {
@@ -38,25 +38,29 @@ export function Collection({ p, change, go, report }: Tools) {
   const names = catalog[group],
     img = group === "materials" ? materials : decor,
     idx = Math.min(names.length - 1, index);
-  const chooseSet = (j: number) => {
-    const [name, frames] = catalog.entries[j];
-    const view = kit
-      ? "terrain"
-      : ["terrain", "terrain", "platform", "iso"][j % 4];
-    change({
-      name: String(name),
-      frames: +frames,
-      view,
-      preset: 0,
-      source: [],
-      studio: {
-        ...s,
-        effects: { ...s.effects, catalog: j + 1 },
-        order: [],
-        holds: [],
-      },
-    });
-    report("Changed base art. Custom layers and hand edits stay on top.");
+  const chooseSet = async (j: number) => {
+    wait(true);
+    try {
+      const q = await api<Project>("advanced", {
+        project: p,
+        kind: j < 104 ? "preset" : "kit",
+        index: j < 104 ? j : j - 104,
+      });
+      change({
+        ...q,
+        studio: {
+          ...q.studio,
+          layers: s.layers,
+          edits: s.edits,
+          locked: s.locked,
+        },
+      });
+      report("Editable layers loaded. Open Advanced to edit individual parts.");
+    } catch (e) {
+      report(String(e));
+    } finally {
+      wait(false);
+    }
   };
   function generate() {
     const ramp = catalog.colors[biome * 3][1] as number[];

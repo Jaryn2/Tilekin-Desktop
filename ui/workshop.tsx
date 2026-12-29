@@ -61,7 +61,26 @@ export function Workshop({
   const s = p.studio,
     e = s.effects;
   const set = (d: Partial<Studio>, group = "") =>
-    change({ studio: { ...s, ...d } }, group);
+    change(
+      {
+        studio: {
+          ...s,
+          ...d,
+          ...(d.palette && s.work.advanced
+            ? {
+                work: {
+                  ...s.work,
+                  advanced: {
+                    ...s.work.advanced,
+                    limit: Math.min(32, d.palette.length),
+                  },
+                },
+              }
+            : {}),
+        },
+      },
+      group,
+    );
   const fx = (d: Record<string, number>, group = "") =>
     set({ effects: { ...e, ...d } }, group);
   const select = (k: string) => {

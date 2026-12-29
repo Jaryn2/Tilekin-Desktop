@@ -243,7 +243,16 @@ export function Stage({
   canRedo: boolean;
   compare: boolean;
 }) {
-  const [sheet, setSheet] = useState(false),
+  const [atlas, showAtlas] = useState(false),
+    [tile, setTile] = useState(false),
+    [cell, chooseCell] = useState(46),
+    [season, setSeason] = useState(1),
+    [phase, setPhase] = useState(0);
+  const sheet = atlas || tile,
+    setSheet = (on: boolean) => {
+      showAtlas(on);
+      setTile(false);
+    },
     [grid, setGrid] = useState(false),
     [paint, setPaint] = useState(true),
     [play, setPlay] = useState(
@@ -296,7 +305,11 @@ export function Stage({
     let live = true;
     let timer = setTimeout(async () => {
       try {
-        const data = await api<Preview>("preview", { project: p });
+        const data = await api<Preview>("preview", {
+          project: p,
+          season,
+          light: phase,
+        });
         if (!live) return;
         const img = new Image();
         img.src = "data:image/png;base64," + data.image;
@@ -332,15 +345,15 @@ export function Stage({
       live = false;
       clearTimeout(timer);
     };
-  }, [p]);
+  }, [p, season, phase]);
   useEffect(() => {
     if (!render) return;
     const { img, data, p: r } = render,
       n = r.size,
       c = ref.current!,
       ctx = c.getContext("2d")!,
-      w = sheet ? 8 : r.w,
-      h = sheet ? 8 : r.h;
+      w = tile ? 1 : sheet ? 8 : r.w,
+      h = tile ? 1 : sheet ? 8 : r.h;
     const scale = Math.min(n, 2 * Math.floor(1024 / Math.max(w, h))),
       iso = r.view === "iso" && !sheet;
     c.width = iso ? ((w + h) * scale) / 2 : w * scale;
@@ -383,7 +396,7 @@ export function Stage({
         for (let j = 0; j < w * h; j++) {
           const x = j % w,
             y = Math.floor(j / w),
-            k = sheet ? j : data.ids[j];
+            k = tile ? cell : sheet ? j : data.ids[j];
           let f = active;
           if (!sheet && playing) {
             const { speeds, offsets, pauses } = data.timing;
@@ -422,16 +435,69 @@ export function Stage({
     }
     draw(base);
     return () => cancelAnimationFrame(raf);
-  }, [render, play, frame, sheet, grid, edit.key, p.frames]);
+  }, [render, play, frame, tile, cell, sheet, grid, edit.key, p.frames]);
   return (
     <section className="stage">
+      {(!!p.studio.work.advanced || tile) && (
+        <div className="advLine previewWeather">
+          {tile && (
+            <select
+              aria-label="Preview tile"
+              value={cell}
+              onChange={(e) => chooseCell(+e.target.value)}
+            >
+              {Array.from({ length: 64 }, (_, i) => (
+                <option value={i} key={i}>
+                  Tile {i + 1}
+                </option>
+              ))}
+            </select>
+          )}
+          {p.studio.work.advanced && (
+            <>
+              <span>Preview only</span>
+              <select
+                aria-label="Preview season"
+                value={season}
+                onChange={(e) => setSeason(+e.target.value)}
+              >
+                {["Spring", "Summer", "Autumn", "Winter"].map((v, i) => (
+                  <option value={i} key={v}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Preview light"
+                value={phase}
+                onChange={(e) => setPhase(+e.target.value)}
+              >
+                {["Day", "Dusk", "Night", "Dawn"].map((v, i) => (
+                  <option value={i} key={v}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
+        </div>
+      )}
       <div className="bar">
         <div className="line">
           <button aria-pressed={!sheet} onClick={() => setSheet(false)}>
             Map
           </button>
-          <button aria-pressed={sheet} onClick={() => setSheet(true)}>
+          <button aria-pressed={atlas} onClick={() => setSheet(true)}>
             Atlas
+          </button>
+          <button
+            aria-pressed={tile}
+            onClick={() => {
+              setTile(true);
+              showAtlas(false);
+            }}
+          >
+            Tile
           </button>
         </div>
         <div className="line" id="brush">
@@ -496,7 +562,13 @@ export function Stage({
               (sheet || p.view === "iso" ? 1 : p.w / p.h) +
               "))",
           }}
-          aria-label="Terrain map. Arrow keys and Space paint."
+          aria-label={
+            tile
+              ? "Single tile preview"
+              : atlas
+                ? "Atlas preview"
+                : "Terrain map. Arrow keys and Space paint."
+          }
           {...edit.props}
         />
       </div>
