@@ -1,0 +1,326 @@
+use crate::core::*;
+use image::{
+    codecs::gif::{GifEncoder, Repeat},
+    imageops::{crop_imm, replace, resize, FilterType},
+    Delay, Frame, RgbaImage,
+};
+use serde_json::json;
+use std::{fmt::Write as Fmt, fs, io::Write, path::Path};
+pub const TARGETS: [&str; 11] = [
+    "Unity",
+    "Godot",
+    "GameMaker",
+    "Unreal",
+    "Defold",
+    "Phaser",
+    "Construct",
+    "GDevelop",
+    "RPGMaker",
+    "Bevy",
+    "Universal",
+];
+pub fn atomic(path: &Path, bytes: &[u8]) -> Res<()> {
+    let mut t =
+        tempfile::NamedTempFile::new_in(path.parent().unwrap_or(Path::new("."))).map_err(err)?;
+    t.write_all(bytes).map_err(err)?;
+    t.as_file().sync_all().map_err(err)?;
+    t.persist(path).map_err(err)?;
+    Ok(())
+}
+fn godot(p: &Project) -> String {
+    let n = p.size;
+    let mut t=format!("[gd_resource type=\"TileSet\" load_steps=3 format=3]\n\n[ext_resource type=\"Texture2D\" path=\"GodotAtlas.png\" id=\"1_a\"]\n\n[sub_resource type=\"TileSetAtlasSource\" id=\"TileSetAtlasSource_a\"]\ntexture = ExtResource(\"1_a\")\ntexture_region_size = Vector2i({n}, {n})\n");
+    let dirs = [
+        "top_side",
+        "top_right_corner",
+        "right_side",
+        "bottom_right_corner",
+        "bottom_side",
+        "bottom_left_corner",
+        "left_side",
+        "top_left_corner",
+    ];
+    let ms = masks();
+    for i in 0..64 {
+        let k = format!("{}:{}", i % 8, i / 8);
+        if p.frames > 1 {
+            writeln!(t,"{k}/animation_columns = 1\n{k}/animation_separation = Vector2i(0, 7)\n{k}/animation_speed = {}.0\n{k}/animation_mode = {}",p.fps,p.random as u8).unwrap();
+            for f in 0..p.timeline().len() {
+                writeln!(t, "{k}/animation_frame_{f}/duration = 1.0").unwrap()
+            }
+        }
+        writeln!(t, "{k}/0 = 0").unwrap();
+        if i < 56 && p.rules != 0 {
+            let m = *ms.get(i).unwrap_or(&255);
+            if p.rules == 4 && m & 170 != 0 && i < 46 {
+                continue;
+            }
+            writeln!(t, "{k}/0/terrain_set = 0\n{k}/0/terrain = 0").unwrap();
+            for (bit, d) in dirs.iter().enumerate() {
+                if m & (1 << bit) != 0 && (p.rules == 8 || bit % 2 == 0) {
+                    writeln!(t, "{k}/0/terrains_peering_bit/{d} = 0").unwrap()
+                }
+            }
+        }
+    }
+    writeln!(t, "\n[resource]\ntile_size = Vector2i({n}, {n})").unwrap();
+    if p.rules != 0 {
+        writeln!(t,"terrain_set_0/mode = {}\nterrain_set_0/terrain_0/name = \"Ground\"\nterrain_set_0/terrain_0/color = Color(0.3,0.8,0.6,1)",if p.rules==4{2}else{0}).unwrap()
+    }
+    t.push_str("sources/0 = SubResource(\"TileSetAtlasSource_a\")\n");
+    t
+}
+fn frame(a: &RgbaImage, f: u32) -> RgbaImage {
+    crop_imm(a, 0, f * a.width(), a.width(), a.width()).to_image()
+}
+fn slot(a: &RgbaImage, k: u32) -> RgbaImage {
+    let n = a.width() / 8;
+    crop_imm(a, k % 8 * n, k / 8 * n, n, n).to_image()
+}
+fn repack(a: &RgbaImage, n: u32, w: u32, h: u32, count: u32) -> RgbaImage {
+    let mut r = RgbaImage::new(w * n, h * n);
+    for k in 0..count {
+        let tile = resize(&slot(a, k), n, n, FilterType::Nearest);
+        replace(
+            &mut r,
+            &tile,
+            ((k + 1) % w * n) as i64,
+            ((k + 1) / w * n) as i64,
+        )
+    }
+    r
+}
+fn rpg(a: &RgbaImage, p: &Project, water: bool) -> RgbaImage {
+    let mut r = RgbaImage::new(768, 576);
+    let lut = table(8);
+    for f in 0..if water { 3 } else { 1 } {
+        for (x, y, m) in [
+            (0, 0, 255),
+            (1, 0, 85),
+            (0, 1, 28),
+            (1, 1, 112),
+            (0, 2, 7),
+            (1, 2, 193),
+        ] {
+            let tile = resize(
+                &slot(a, 64 * (f % p.frames) + lut[m] as u32),
+                48,
+                48,
+                FilterType::Nearest,
+            );
+            replace(&mut r, &tile, ((x + f * 2) * 48) as i64, y * 48);
+        }
+    }
+    r
+}
+pub fn export(p: &Project, root: &Path, targets: &[String]) -> Res<()> {
+    p.validate()?;
+    if targets.is_empty() || targets.iter().any(|s| !TARGETS.contains(&s.as_str())) {
+        return Err("Choose one or more supported destinations.".into());
+    }
+    if root.is_symlink() {
+        return Err("Choose a direct export folder instead of a linked destination.".into());
+    }
+    // Check the entire batch before updating existing assets.
+    for target in targets {
+        let path = root.join(target);
+        if path.is_symlink()
+            || (path.exists()
+                && fs::read(path.join(".tilekin-export")).ok().as_deref() != Some(b"1"))
+        {
+            return Err(format!(
+                "{} already exists outside Studio. Choose a fresh folder.",
+                path.display()
+            ));
+        }
+    }
+    fs::create_dir_all(root).map_err(err)?;
+    let a = p.atlas();
+    let raw = png(&a);
+    let ids = p.indices();
+    let n = p.size;
+    let seq = p.timeline();
+    let mut offsets = vec![];
+    let mut speeds = vec![];
+    for i in 0..ids.len() {
+        let h = hash((i % p.w) as u32, (p.h - 1 - i / p.w) as u32, p.seed);
+        offsets.push(if p.random { h as usize % seq.len() } else { 0 });
+        speeds.push(
+            p.fps as f32
+                * (1. + ((h >> 8) % 201) as f32 * p.spread as f32 / 10000.
+                    - p.spread as f32 / 100.),
+        )
+    }
+    let meta = json!({"version":1,"size":n,"frames":p.frames,"fps":p.fps,"seed":p.seed,"random":p.random,"spread":p.spread,"w":p.w,"h":p.h,"view":p.view,"ids":ids,"timeline":seq,"lookup":table(p.rules),"masks":masks(),"offsets":offsets,"speeds":speeds});
+    let tiles:Vec<_>=(0..64u32).map(|k|json!({"id":k,"animation":seq.iter().map(|f|json!({"tileid":64*f+k,"duration":(1000./p.fps as f32).round() as u32})).collect::<Vec<_>>()})).collect();
+    let map = json!({"version":"1.10","tiledversion":"1.10.2","type":"map","orientation":if p.view=="iso"{"isometric"}else{"orthogonal"},"renderorder":"right-down","infinite":false,"width":p.w,"height":p.h,"tilewidth":n,"tileheight":n,"nextobjectid":1,"nextlayerid":2,"layers":[{"id":1,"name":"Terrain","width":p.w,"height":p.h,"type":"tilelayer","opacity":1,"visible":true,"x":0,"y":0,"data":ids.iter().map(|v|v+1).collect::<Vec<_>>()}],"tilesets":[{"firstgid":1,"name":"Atlas","image":"Atlas.png","imagewidth":n*8,"imageheight":n*8*p.frames,"tilewidth":n,"tileheight":n,"margin":0,"spacing":0,"columns":8,"tilecount":64*p.frames,"tiles":tiles}]});
+    for target in targets {
+        let path = root.join(target);
+        fs::create_dir_all(&path).map_err(err)?;
+        let save = |file: &str, bytes: &[u8]| -> Res<()> {
+            let file = path.join(file);
+            let dir = file.parent().unwrap();
+            if dir.is_symlink() {
+                return Err("Cannot follow linked export folders.".into());
+            }
+            fs::create_dir_all(dir).map_err(err)?;
+            atomic(&file, bytes)
+        };
+        save(".tilekin-export", b"1")?;
+        save("Atlas.png", &raw)?;
+        save("Terrain.json", meta.to_string().as_bytes())?;
+        save("Map.json", map.to_string().as_bytes())?;
+        let note = match target.as_str() {
+            "Unity" => {
+                save(
+                    "StudioTerrain.cs",
+                    include_bytes!("../templates/StudioTerrain.cs"),
+                )?;
+                save(
+                    "Editor/StudioImport.cs",
+                    include_bytes!("../templates/StudioImport.cs"),
+                )?;
+                "Copy the Unity folder under Assets. Install Unity 2D Tilemap first. Select Terrain.json and use Assets > Tilekin Desktop > Build palette from Terrain.json. The top brush connects terrain. Rebuild after syncing. Keep only one copy of the scripts per project."
+            }
+            "Godot" => {
+                let mut g = RgbaImage::new(8 * n, 8 * n * seq.len() as u32);
+                for (j, f) in seq.iter().enumerate() {
+                    replace(&mut g, &frame(&a, *f), 0, (j as u32 * 8 * n) as i64)
+                }
+                save("GodotAtlas.png", &png(&g))?;
+                save("Terrain.tres", godot(p).as_bytes())?;
+                save("Terrain.gd",b"extends TileMapLayer\nfunc _ready():\n    texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST\n    var folder = get_script().resource_path.get_base_dir()\n    tile_set = load(folder.path_join('Terrain.tres'))\n    var data = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join('Terrain.json')))\n    var w = int(data.w)\n    for i in range(data.ids.size()):\n        var k = int(data.ids[i])\n        set_cell(Vector2i(i % w,i / w),0,Vector2i(k % 8,k / 8))\n")?;
+                "Copy the folder into Godot 4.3+ and assign Terrain.tres to a TileMapLayer. Attach Terrain.gd to preview the example map. Random starts use atlas animation mode. Speed variation needs a separate script."
+            }
+            "GameMaker" => {
+                save(
+                    "Tiles.png",
+                    &png(&repack(&a, n, 8, p.frames * 8 + 1, p.frames * 64)),
+                )?;
+                save("Motion.gml", include_bytes!("../templates/motion.gml"))?;
+                save(
+                    "AutoTiles.csv",
+                    format!(
+                        "mask,index\n{}",
+                        table(p.rules)
+                            .iter()
+                            .enumerate()
+                            .map(|(i, k)| format!("{i},{}", k + 1))
+                            .collect::<Vec<_>>()
+                            .join("\n")
+                    )
+                    .as_bytes(),
+                )?;
+                "Create a sprite and Tile Set from Tiles.png with the indicated grid. Index 0 is blank. AutoTiles.csv maps clockwise N to NW bitmasks to cells. Import Motion.gml and call it from Step."
+            }
+            "Unreal" => {
+                save("Paper2D.png", &png(&frame(&a, 0)))?;
+                save(
+                    "Grid.csv",
+                    ids.chunks(p.w)
+                        .map(|row| {
+                            row.iter()
+                                .map(|i| i.to_string())
+                                .collect::<Vec<_>>()
+                                .join(",")
+                        })
+                        .collect::<Vec<_>>()
+                        .join("\n")
+                        .as_bytes(),
+                )?;
+                "Enable Paper 2D. Import Paper2D.png, apply Paper 2D texture settings, create a Tile Set and set tile width and height. Grid.csv gives zero-based row positions. Static sheet only. Animated cells require runtime code."
+            }
+            "Defold" => {
+                save("terrain.tilesource",format!("image: \"/Atlas.png\"\ntile_width: {n}\ntile_height: {n}\ntile_margin: 0\ntile_spacing: 0\n").as_bytes())?;
+                let mut m=String::from("tile_set: \"/terrain.tilesource\"\nlayers {\n id: \"ground\"\n z: 0.0\n is_visible: 1\n");
+                for (i, k) in ids.iter().enumerate() {
+                    writeln!(
+                        m,
+                        " cell {{ x: {} y: {} tile: {k} }}",
+                        i % p.w,
+                        p.h - 1 - i / p.w
+                    )
+                    .unwrap()
+                }
+                m.push_str("}\n");
+                save("terrain.tilemap", m.as_bytes())?;
+                let mut lua = format!("return {{w={},h={},", p.w, p.h);
+                for key in ["ids", "speeds", "offsets", "timeline"] {
+                    write!(
+                        lua,
+                        "{}={},",
+                        key,
+                        meta[key].to_string().replace('[', "{").replace(']', "}")
+                    )
+                    .unwrap()
+                }
+                lua.push('}');
+                save("terrain_data.lua", lua.as_bytes())?;
+                save("motion.script", include_bytes!("../templates/motion.lua"))?;
+                "Place the files at project root. Add terrain.tilemap to a game object as terrain and attach motion.script. Adjust absolute resource paths if moving files."
+            }
+            "Phaser" => {
+                save("TerrainScene.js", include_bytes!("../templates/preview.js"))?;
+                "Serve this folder as static files. Import the default scene class with Phaser available globally and register the scene. Cells animate independently."
+            }
+            "Construct" => {
+                save("terrain.js", include_bytes!("../templates/construct.js"))?;
+                "Create a Tilemap named Terrain with Atlas.png, resize to the sample map, add Terrain.json to Project Files and import terrain.js as a project script."
+            }
+            "GDevelop" => {
+                let mut flat = map.clone();
+                flat["tilesets"][0].as_object_mut().unwrap().remove("tiles");
+                save("Static.json", flat.to_string().as_bytes())?;
+                "Add an External Tilemap object. Pick Static.json and Atlas.png. Map.json also contains Tiled animation data for compatible readers. Check animation support in your engine release."
+            }
+            "RPGMaker" => {
+                save("Terrain_B.png", &png(&repack(&a, 48, 16, 16, 64)))?;
+                let mut normal = RgbaImage::new(384, 768);
+                replace(
+                    &mut normal,
+                    &resize(&frame(&a, 0), 384, 384, FilterType::Nearest),
+                    0,
+                    0,
+                );
+                save("Terrain_A5.png", &png(&normal))?;
+                save("Terrain_A1.png", &png(&rpg(&a, p, true)))?;
+                save("Terrain_A2.png", &png(&rpg(&a, p, false)))?;
+                "Use img/tilesets in a 48 px MZ project. B reserves its first cell. A5 is normal terrain. A1 and A2 fill the first autotile slot using approximate quadrant remapping. A1 samples three frames. Verify seams in MZ."
+            }
+            "Bevy" => {
+                save("assets/Atlas.png", &raw)?;
+                save("src/main.rs", include_bytes!("../templates/bevy.rs"))?;
+                save("Cargo.toml",b"[package]\nname='tilekin-demo'\nversion='0.1.0'\nedition='2021'\n[dependencies]\nbevy='0.16.1'\nserde={version='1',features=['derive']}\nserde_json='1'\n")?;
+                "Run cargo run in this directory with the Bevy platform dependencies installed. This sample uses a rectangular grid."
+            }
+            _ => {
+                save("Map.tmj", map.to_string().as_bytes())?;
+                save("Tiles.aseprite", &crate::ase::encode(p, &a))?;
+                let mut gif = vec![];
+                {
+                    let mut g = GifEncoder::new(&mut gif);
+                    g.set_repeat(Repeat::Infinite).map_err(err)?;
+                    for f in &seq {
+                        g.encode_frame(Frame::from_parts(
+                            frame(&a, *f),
+                            0,
+                            0,
+                            Delay::from_numer_denom_ms(1000, p.fps),
+                        ))
+                        .map_err(err)?
+                    }
+                }
+                save("Atlas.gif", &gif)?;
+                for k in 0..64 * p.frames {
+                    save(
+                        &format!("Tiles/Tile-{:02}-{}.png", k % 64, k / 64),
+                        &png(&slot(&a, k)),
+                    )?
+                }
+                "Open Map.tmj with Tiled. Tiles.aseprite contains one editable atlas layer. Loose sprites are numbered by cell and frame."
+            }
+        };
+        save("README.txt",format!("Tilekin Studio / {target}\n{}\n{n} px tiles, {} frames, {} fps, {} by {} map.\n\n{note}\n\nAtlas.png uses 8 columns by 8 rows per frame. Terrain.json contains row-major zero-based IDs. Add 64 per animation frame. For isometric artwork check grid transforms in your engine. Keep edits outside generated files.",p.name,p.frames,p.fps,p.w,p.h).as_bytes())?;
+    }
+    Ok(())
+}

@@ -1,0 +1,100 @@
+# Tilekin Studio 0.1.0
+
+Standalone Rust and Tauri desktop editor with a React and TypeScript interface. It runs without a game engine. The Unity package remains a separate product. Studio never discovers, updates or installs into existing game projects automatically.
+
+## Download the Mac preview
+
+**[Tilekin Studio 0.1.0 for Apple Silicon (.dmg)](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.1.0/Tilekin-Studio-0.1.0-Mac-Apple-Silicon.dmg)** · [Example project and exports](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.1.0/Tilekin-Studio-0.1.0-Samples.zip) · [All release files and checksums](https://github.com/Jaryn2/Tilekin-Desktop/releases/tag/v0.1.0)
+
+![Tilekin Studio showing Clover Cay, the painting canvas and animation timeline](docs/desktop.png)
+
+[Engine compatibility and test results](VERIFICATION.md) · [Development plan](PLAN.md) · [Separate Unity edition](https://github.com/Jaryn2/Tilekin-Studio)
+
+## Try it on Apple Silicon
+
+Open the disk image, drag Tilekin Studio to Applications, eject the image and launch the copy. If another Studio window is open, save its project and quit before launching a second copy. The app keeps one local recovery draft per user. This is an ad-hoc signed test build without Apple notarization. A copy transferred to a different Mac may trigger a macOS warning.
+
+1. Start in Classic and pick a terrain. Click the book icon for ten guided lessons.
+2. Try Hollow in Test map. Paint with the pencil or erase a few squares. Arrow keys and Space work on the focused canvas. Switch to Atlas to see all 64 cells.
+3. In Advanced, choose a game type and a rule mode. Four neighbors use sides. Eight include diagonals. Off keeps fill variants.
+4. Select Draw to import a PNG or paint one tile. Choose the tile size first. Studio uses nearest-neighbor scaling, handles alpha as a cutout and derives borders from that source. Switching presets replaces source artwork. Undo restores it.
+5. In Workshop, adjust the outline, rim light, shading or grain. The seed changes variation placement. Color swatches represent frequent colors from frame one.
+6. Set 1–8 frames and 1–30 fps in Advanced. Use random starts or speed variation. Pause and click a frame to inspect all cells together. With reduced motion active, press Play to start.
+7. Save an editable project with Command-S, or Command-Shift-S to save a copy. Use the history icon to save named versions, compare them or reuse their color settings. Command-Z and Command-Shift-Z undo and redo edits.
+8. Select Export, choose one or more targets and pick a parent folder. Each target gets a README with setup instructions. Generated files in the same export folder are replaced on subsequent exports. Keep your own changes elsewhere. Use a fresh folder when reducing frame count if you need an exact loose-sprite inventory.
+9. Enable Refresh exports on Save to update generated assets after saving the current document. This selection lasts for this session. Import the updated files in the target editor as needed.
+
+## Projects and migration
+
+Open Samples/Clover Cay.tilekin using the in-app File menu. A .tilekin file includes appearance, source pixels, animation, map cells, dimensions, seed and rules. On Mac, Studio stores the recovery draft and named snapshots in the Application Support folder for studio.tilekin.desktop. A recovered draft prompts for a save location. Save a separate project file for durable work.
+
+File → Open .tilekin or Unity JSON supports the blueprint and map JSON from Tilekin for Unity. The importer preserves the source JSON in the legacy field and translates compatible values. It approximates biome presets. Object references, external materials, custom layer stacks and overrides require manual review. Use a .tilekin file for the desktop copy. Unity .asset files are outside this importer.
+
+## Optional AI
+
+AI → Offline applies local keywords such as "dark snow, 6 frames at 8 fps". AI → Codex uses the signed-in Codex CLI to propose settings. Review request displays the prompt before sending. The CLI receives project name, terrain catalog and selected settings. Studio excludes source art, map cells, legacy data and project files. Avoid entering sensitive content in the prompt. CLI account limits apply. The process runs in a temporary directory with a read-only sandbox and a two-minute timeout.
+
+Use Current and Proposed to compare. Apply commits the proposal as an undoable edit. Discard keeps the existing document. Model output controls terrain settings. The Rust renderer generates the pixels. Neither REST nor MCP is required for the in-app workflow.
+
+## Command line
+
+The installed Mac binary is inside the app. In a terminal, use a working folder where you want the output.
+
+```sh
+studio="/Applications/Tilekin Studio.app/Contents/MacOS/tilekin-studio"
+"$studio" default > example.tilekin
+"$studio" render example.tilekin Atlas.png
+"$studio" export example.tilekin Exports Godot Phaser Universal
+```
+
+For all destinations omit the target list. The exact keys are Unity, Godot, GameMaker, Unreal, Defold, Phaser, Construct, GDevelop, RPGMaker, Bevy and Universal.
+
+### External tools
+
+Start the executable with the single argument mcp using a standard-input/output MCP client. For example, after installing the app, this client configuration can be used in a TOML configuration that supports MCP servers.
+
+```toml
+[mcp_servers.tilekin_desktop]
+command = "/Applications/Tilekin Studio.app/Contents/MacOS/tilekin-studio"
+args = ["mcp"]
+```
+
+The process supports initialize, ping, tools/list and tools/call. Its tools operate on supplied documents and never write to the running editor. Pass an object with an optional project and, for propose, a prompt. The four names are catalog, propose, preview and validate. Omitting project uses the default terrain. Preview returns image content in MCP. A client can save a proposed JSON document as a .tilekin file for review in Studio.
+
+Start the executable with serve for opt-in REST. It prints a loopback URL with a random port and a bearer credential to standard error. Send POST requests to /v1/catalog, /v1/propose, /v1/preview or /v1/validate with the same JSON argument object. Include Content-Length and Authorization with the exact Bearer value printed at startup. Browser Origin headers, foreign Host values and requests above 2 MB are rejected. REST preview returns base64 PNG bytes, cell IDs, a playback sequence and a neighbor lookup. Keep the credential private. Stop with Control-C. No service starts on desktop launch.
+
+### Add an exporter
+
+A separate program can consume an export directory. Run `python3 scripts/export_tsx.py Exports/Universal` to write a new Terrain.tsx alongside the atlas. The example uses only the Python standard library. It refuses to overwrite an existing TSX file. No third-party extension runs inside the app.
+
+Terrain.json version 1 uses w by h row-major cells from the top left. Atlas.png contains eight columns by eight rows per frame. The square cell side is size pixels. The ids array contains zero-based indices. For each cell pick a frame from timeline using floor(elapsedSeconds × speeds[i] + offsets[i]) modulo the sequence length. Add 64 × frame to the base ID. The lookup array maps 256 clockwise neighbor masks, beginning with north at bit 0. Indices 46–55 are fill variants, 56–63 are backgrounds. Preserve the source directory and write derived assets to separate paths.
+
+## Development
+
+Use Rust stable, Node 22, npm and the Tauri 2 platform build dependencies. The web interface requires the native command bridge. The source archive includes lockfiles, original reference art, test fixtures, engine templates, packaging scripts and a CI workflow.
+
+```sh
+npm ci
+npm run build
+cargo fmt --check
+cargo clippy --locked --release --all-targets -- -D warnings
+cargo test --release --locked
+cargo build --release --locked
+npm run desktop -- --bundles app
+```
+
+The last command builds a macOS bundle. For a locally signed Mac DMG, install dmgbuild 2.0.0 in a Python virtual environment and run `python3 scripts/macos.py Studio.dmg` on macOS after bundling. On Windows or Linux use `npm run desktop` for host packages. The desktop workflow can be run manually or triggered by pushing a tag matching `studio-v*`. The v0.1.0 preview was built locally on Apple Silicon.
+
+### Recheck the build
+
+```sh
+export STUDIO="$PWD/target/release/tilekin-studio"
+export CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+python3 tests/protocol.py "$STUDIO"
+python3 tests/files.py "$STUDIO"
+node tests/ui.mjs
+"$STUDIO" export "Samples/Clover Cay.tilekin" QA
+node tests/adapters.mjs QA
+```
+
+The file checks need Pillow and pytiled-parser. The UI harness supplies file-dialog stubs, sends rendering and proposal requests to Rust, and needs Chrome. To test the Phaser 3 scene, run tests/phaser.mjs with Node, the path to phaser.js and the path to QA/Phaser. The optional ignored Rust test codex_preview sends a real synthetic request to the signed-in account. See VERIFICATION.md for the checks performed and the remaining limits.
