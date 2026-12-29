@@ -114,9 +114,10 @@ out.append("""## Verification record for Desktop 0.5
 
 ## Release verification
 
-- [x] Verify the published Apple Silicon DMG on a clean runner, including a visible window and installed binary tests.
+- [x] All eight [0.5.1 downloads](https://github.com/Jaryn2/Tilekin-Desktop/releases/tag/v0.5.1) matched the staged files. The Mac disk image passed local install, launch and export checks. [Hosted Mac follow-up](https://github.com/Jaryn2/Tilekin-Desktop/actions/runs/52626185802).
+- [x] Verify the 0.5.0 Apple Silicon DMG on a clean runner, including a visible window and installed binary tests.
 - [ ] Complete native picker workflows on all platforms and drag installation on another Mac.
-- [x] Windows x64, Ubuntu 24.04 and Fedora 45 installed, launched, passed renderer and API checks and uninstalled. See [the verification report](VERIFICATION.md).
+- [x] The v0.5.1 packages for Windows x64, Ubuntu 24.04 and Fedora 45 installed, launched, passed renderer and API checks and uninstalled. See [the verification report](VERIFICATION.md).
 - [x] Run the updated importer in Unity 6000.3.31f1 and 6000.7.1f1.
 - [x] Check the remaining adapters with the available runtimes, Tiled, file parsers and controlled playback tests. See [test scope](VERIFICATION.md#desktop-export-checks-after-050).
 - [ ] Import and paint in the full GameMaker, Unreal, GDevelop, Construct and RPG Maker MZ editors.

@@ -4,7 +4,31 @@
 
 ## 0.5.1 packages
 
-The [release](https://github.com/Jaryn2/Tilekin-Desktop/releases/tag/v0.5.1) includes the installer verification report for this build. The engine checks below describe the export fixes included in 0.5.1.
+All four packages use [v0.5.1](https://github.com/Jaryn2/Tilekin-Desktop/tree/v0.5.1) at [fac3aff](https://github.com/Jaryn2/Tilekin-Desktop/commit/fac3affb2cf5f4dd22d203eea93a9cdc921a9a75). The Windows and Linux files came from the verified Actions artifacts. The Apple Silicon disk image was built locally. A fresh download from the GitHub draft matched the original byte for byte.
+
+| Platform | Installed application checks |
+|---|---|
+| [Windows x64](https://github.com/Jaryn2/Tilekin-Desktop/actions/runs/52622080687) | Installed the NSIS setup on a clean runner, checked the responsive window and bundled renderer, exercised exports and APIs, then uninstalled. |
+| [Ubuntu 24.04 x64](https://github.com/Jaryn2/Tilekin-Desktop/actions/runs/52622085809) | APT installed the DEB. Validated desktop integration, launched with X11 software rendering, tested the installed app and removed it. |
+| [Fedora 45 x64](https://github.com/Jaryn2/Tilekin-Desktop/actions/runs/52622085809) | DNF installed the RPM in a container. Verified desktop integration and a non-root X11 launch, ran the app checks and removed the package. |
+| macOS on Apple Silicon | Mounted the re-downloaded disk image, copied the app into a temporary install folder, ejected the image, verified the signature and confirmed a visible editor window with a separate local profile. The [initial hosted test](https://github.com/Jaryn2/Tilekin-Desktop/actions/runs/52622355850) could not fetch an unpublished attachment. GitHub canceled its retry before assigning a runner due to capacity. See the [fresh run](https://github.com/Jaryn2/Tilekin-Desktop/actions/runs/52626185802) for the current hosted result. |
+
+The installed builds passed export layout checks at 8, 16, 24, 32, 48 and 64 px. On the local Mac, a copy from the disk image also passed the browser editor suite, Workshop comparisons and controlled engine probes. The browser suite uses simulated file dialogs. See the engine matrix below for the limits of each integration.
+
+The Mac build is ad hoc signed without Apple notarization. Windows and Linux packages are unsigned. Save a backup before upgrading and export to a new folder to protect edited files.
+
+The downloaded Mac app matched all 1,066 stored reference sheets pixel for pixel. It also rendered 717 layer choices and all palette, style, blend and placement options in the catalog test. These checks used the Desktop test fixtures. The Unity product remained separate.
+
+All eight public attachments were downloaded and compared byte for byte with the staged files. The [checksum file](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.5.1/Tilekin-Studio-0.5.1-SHA256.txt) covers the seven other attachments.
+
+### Installer checksums
+
+| File | Bytes | SHA-256 |
+|---|---:|---|
+| Tilekin-Studio-0.5.1-Windows-x64-Setup.exe | 11,343,095 | `5047d97f5af327e9397fea58468d03ba8766dc552c429fac7fdf12deddb755eb` |
+| Tilekin-Studio-0.5.1-Mac-Apple-Silicon.dmg | 12,742,144 | `968b32b428e088949ae3bb4ab32de5c4af9f2845d7f026cd09b46cd7152fa349` |
+| Tilekin-Studio-0.5.1-Linux-amd64.deb | 14,384,236 | `fded521991948e06cb280ea150071217237d72dc62489f9944e6e2f50abab5b6` |
+| Tilekin-Studio-0.5.1-Linux-x86_64.rpm | 14,389,947 | `adace3d9cb0e4eb2c1451476f0fded63228c9884d9c3e9db10802c19f50b6a03` |
 
 ## Previous packages · 0.5.0
 
