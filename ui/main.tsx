@@ -1,3 +1,4 @@
+import { Connect, Comparison, VariantList } from "./connect";
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -23,6 +24,11 @@ import {
 import { Stage, Source } from "./canvas";
 import library from "./library.json";
 import "./style.css";
+import { Workshop, desks, applyPrefs } from "./workshop";
+import { Desk } from "./desk";
+import { resizeStudio, sections, usePref } from "./studio";
+import "./studio.css";
+applyPrefs();
 const images = library.sets.map(
   (s, i) => new URL(`./thumb${i}.png`, import.meta.url).href,
 );
@@ -55,6 +61,24 @@ function Dialog({
   );
 }
 function App({ initial, recover }: { initial: Project; recover: boolean }) {
+  const [page, section] = useState("Basics"),
+    [split, wipe] = useState(false),
+    [recent, remember] = useState<{ name: string; p: Project }[]>([]),
+    [fresh, blank] = useState(false),
+    [linked, link] = useState(false);
+  function preview(q: Project) {
+    setCandidate(q);
+    setBefore(false);
+    wipe(false);
+    show("");
+  }
+
+  function go(k: string) {
+    section(k);
+    setMode("Workshop");
+    teach(-1);
+    document.querySelector("main aside")?.scrollTo(0, 0);
+  }
   const [p, set] = useState(initial),
     [mode, setMode] = useState("Classic"),
     [modal, show] = useState(""),
@@ -63,6 +87,9 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
         ? "Recovered the last local draft. Save As to choose a project file."
         : "Ready to paint. Start with a terrain or draw one tile.",
     );
+  const [filter, find] = useState(""),
+    [pins, pin] = usePref<number[]>("versionPins", []),
+    [undoList, listUndo] = useState(false);
   const [versions, setVersions] = useState<Version[]>([]),
     [label, setLabel] = useState(""),
     [candidate, setCandidate] = useState<Project>(),
@@ -77,6 +104,11 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
     [more, expand] = useState(false);
   const [dims, dimensions] = useState([p.w, p.h]),
     [dirty, mark] = useState(recover);
+  useEffect(() => {
+    api<{ active: boolean }>("connection")
+      .then((s) => link(s.active))
+      .catch(() => {});
+  }, [modal]);
   const hist = useRef<{ past: Project[]; future: Project[]; merge: string }>({
     past: [],
     future: [],
@@ -108,6 +140,7 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
   };
   const discard = () => {
     setCandidate(undefined);
+    wipe(false);
     setBefore(false);
   };
   const load = (d: Project) => {
@@ -205,6 +238,8 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
     dirty ? show(op === "new" ? "New project" : "Open project") : file(op);
   const history = () =>
     run("Loading versions…", async () => {
+      find("");
+      listUndo(false);
       setVersions(await api<Version[]>("versions"));
       setLabel(p.name + " · " + new Date().toLocaleTimeString());
       show("Versions");
@@ -213,6 +248,18 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
     function key(e: KeyboardEvent) {
       if (busy || modal || candidate || !(e.metaKey || e.ctrlKey)) return;
       const k = e.key.toLowerCase();
+      if (
+        k === JSON.parse(localStorage.getItem("studio.shortcut") ?? '"k"') ||
+        k === "f"
+      ) {
+        e.preventDefault();
+        setMode("Workshop");
+        teach(-1);
+        requestAnimationFrame(() =>
+          document.querySelector<HTMLInputElement>(".searchbox input")?.focus(),
+        );
+        return;
+      }
       if (k === "s") {
         e.preventDefault();
         file(e.shiftKey ? "copy" : "save");
@@ -231,7 +278,10 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
   });
   function start(i: number) {
     teach(i);
-    if (i >= 0) setMode(lessons[i][1]);
+    if (i >= 0) {
+      setMode(lessons[i][1]);
+      section(lessons[i][2].split("-")[1] ?? "Basics");
+    }
     show("");
   }
   function resize(w: number, h: number) {
@@ -267,7 +317,7 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
             ],
         )
       : [];
-    change({ size: n, source });
+    change({ size: n, source, studio: resizeStudio(p, n) });
   }
   const range = (
     key: keyof Project,
@@ -345,8 +395,11 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
   const generate = () =>
     run(online ? "Asking Codex…" : "Preparing preview…", async () => {
       show("");
+      const input = fresh
+        ? (await api<{ project: Project }>("catalog")).project
+        : p;
       const q = await api<Project>(online ? "codex" : "propose", {
-        project: p,
+        project: input,
         prompt,
       });
       if (JSON.stringify(q) === JSON.stringify(p)) {
@@ -355,6 +408,7 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
       }
       setCandidate(q);
       setBefore(false);
+      remember([{ name: prompt, p: q }, ...recent].slice(0, 16));
       report("Preview only. Compare or apply to your project.");
     });
   const libraryPane = (
@@ -371,9 +425,17 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
           (i) => (
             <button
               key={i}
-              aria-pressed={!p.source.length && p.preset === i}
+              aria-pressed={
+                !p.studio.effects.catalog && !p.source.length && p.preset === i
+              }
               onClick={() =>
                 change({
+                  studio: {
+                    ...p.studio,
+                    effects: { ...p.studio.effects, catalog: 0 },
+                    order: [],
+                    holds: [],
+                  },
                   preset: i,
                   source: [],
                   frames: library.sets[i].frames,
@@ -392,9 +454,21 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
       <button
         className="full"
         aria-pressed={p.preset === 12 && !p.source.length}
-        onClick={() => change({ preset: 12, source: [] })}
+        onClick={() =>
+          change({
+            preset: 12,
+            source: [],
+            studio: {
+              ...p.studio,
+              effects: { ...p.studio.effects, catalog: 0 },
+            },
+          })
+        }
       >
         Procedural surface
+      </button>
+      <button className="full" onClick={() => go("Collection")}>
+        Browse 26 biomes
       </button>
       {p.preset === 12 && (
         <div className="group">
@@ -425,6 +499,17 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
   const advanced = (
     <>
       <h2>Terrain settings</h2>
+      <label>
+        Studio tools
+        <select value="" onChange={(ev) => go(ev.target.value)}>
+          <option disabled value="">
+            Choose a tool
+          </option>
+          {sections.map((k) => (
+            <option key={k}>{k}</option>
+          ))}
+        </select>
+      </label>
       <label id="view">
         Game type
         <select
@@ -452,8 +537,8 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
       {seed}
       <div className="group" id="motion">
         <h2>Animation</h2>
-        {range("frames", "Frames", 1, 8)}
-        {range("fps", "Playback", 1, 30, " fps")}
+        {range("frames", "Frames", 1, 16)}
+        {range("fps", "Playback", 1, 60, " fps")}
         {toggle("ping", "Ping-pong")}
         {toggle("random", "Random starts")}
         {range("spread", "Speed variation", 0, 75, "%")}
@@ -467,7 +552,7 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
   );
   const workshop = (
     <div id="tools">
-      <h2>Workshop</h2>
+      <h2>Quick effects</h2>
       <p>
         See each adjustment on the map. Switch to Atlas to inspect individual
         edges.
@@ -491,7 +576,19 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
   );
   const ai = (
     <div id="prompt">
-      <h2>AI workspace</h2>
+      <div className="bar">
+        <h2>AI workspace</h2>
+        <button onClick={() => show("Connect")}>
+          {linked ? "Live" : "Connect"}
+        </button>
+      </div>
+      <label>
+        Start from
+        <select value={+fresh} onChange={(ev) => blank(!!+ev.target.value)}>
+          <option value="0">Current design</option>
+          <option value="1">New tileset</option>
+        </select>
+      </label>
       <div className="line mt">
         <button aria-pressed={!online} onClick={() => useOnline(false)}>
           Offline
@@ -531,6 +628,23 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
         {online ? "Review request" : "Preview changes"}
         <ArrowRight />
       </button>
+      <VariantList {...{ p, preview, report }} />
+      <button className="full" onClick={() => go("Quality")}>
+        Check artwork
+      </button>
+      {recent.length > 0 && (
+        <div className="group">
+          <h2>Session history</h2>
+          {recent.map((v, j) => (
+            <div key={j} className="chips">
+              <button onClick={() => preview(v.p)}>
+                {v.name.slice(0, 40)}
+              </button>
+              <button onClick={() => promptSet(v.name)}>Reuse prompt</button>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
   const current = candidate && !before ? candidate : p;
@@ -579,6 +693,7 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
               disabled={!!candidate}
               onClick={() => {
                 setMode(m);
+                if (m === "Workshop") section("Basics");
                 teach(-1);
               }}
               aria-pressed={mode === m}
@@ -627,11 +742,13 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
       {guide >= 0 && (
         <div className="guide">
           <b>
-            {guide + 1}/10 · {lessons[guide][0]}
+            {guide + 1}/{lessons.length} · {lessons[guide][0]}
           </b>
           <span>{lessons[guide][3]}</span>
-          <button onClick={() => start(guide === 9 ? -1 : guide + 1)}>
-            {guide === 9 ? "Done" : "Next"}
+          <button
+            onClick={() => start(guide === lessons.length - 1 ? -1 : guide + 1)}
+          >
+            {guide === lessons.length - 1 ? "Done" : "Next"}
           </button>
           <button aria-label="End tutorial" onClick={() => teach(-1)}>
             <X />
@@ -644,11 +761,26 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
           <span className="changes" title={changes}>
             Changes · {changes || "None"}
           </span>
-          <button aria-pressed={before} onClick={() => setBefore(true)}>
+          <button
+            aria-pressed={before && !split}
+            onClick={() => {
+              wipe(false);
+              setBefore(true);
+            }}
+          >
             Current
           </button>
-          <button aria-pressed={!before} onClick={() => setBefore(false)}>
+          <button
+            aria-pressed={!before && !split}
+            onClick={() => {
+              wipe(false);
+              setBefore(false);
+            }}
+          >
             Proposed
+          </button>
+          <button aria-pressed={split} onClick={() => wipe(!split)}>
+            Split
           </button>
           <button onClick={discard}>Discard</button>
           <button
@@ -673,22 +805,37 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
             ) : mode === "Draw" ? (
               <Source p={p} change={change} report={report} />
             ) : mode === "Workshop" ? (
-              workshop
+              <Workshop
+                {...{ p, change, go, report, page }}
+                basics={workshop}
+                open={() => history()}
+              />
             ) : (
               ai
             )}
           </fieldset>
         </aside>
-        <Stage
-          p={current}
-          change={change}
-          report={report}
-          undo={() => jump(true)}
-          redo={() => jump(false)}
-          canUndo={!!hist.current.past.length}
-          canRedo={!!hist.current.future.length}
-          compare={!!candidate}
-        />
+        {candidate && split ? (
+          <Comparison p={p} other={candidate} report={report} />
+        ) : mode === "Workshop" && desks.includes(page) && !candidate ? (
+          <Desk
+            {...{ p, change, go, report, page, jump }}
+            canUndo={!!hist.current.past.length}
+            canRedo={!!hist.current.future.length}
+            save={() => file("png")}
+          />
+        ) : (
+          <Stage
+            p={current}
+            change={change}
+            report={report}
+            undo={() => jump(true)}
+            redo={() => jump(false)}
+            canUndo={!!hist.current.past.length}
+            canRedo={!!hist.current.future.length}
+            compare={!!candidate}
+          />
+        )}
         <aside className="inspector">
           <fieldset disabled={!!candidate}>
             <div className="bar">
@@ -805,7 +952,11 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
       </main>
       <footer role="status">
         <span>{busy || message}</span>
-        <span>Tilekin Studio · 0.1</span>
+        {linked ? (
+          <button onClick={() => show("Connect")}>Local session active</button>
+        ) : (
+          <span>Tilekin Studio · 0.2 preview</span>
+        )}
       </footer>
       {busy && (
         <div className="busy" role="status">
@@ -814,6 +965,7 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
       )}
       {modal && (
         <Dialog name={modal} close={close}>
+          {modal === "Connect" && <Connect {...{ p, preview, report }} />}
           {modal === "Project" && (
             <div className="list">
               {[
@@ -853,10 +1005,12 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
           {modal === "Migration" && (
             <>
               <p>
-                Imported a Unity blueprint as a new desktop draft. The map,
-                supported settings and original JSON are retained. Preset
-                matches are approximate. Unity objects, custom layers and
-                overrides may look different.
+                Imported a Unity blueprint as a new desktop draft.{" "}
+                {p.studio.layers.length} layers, {p.studio.custom.length} custom
+                rules and {Object.keys(p.studio.edits).length} individual edits
+                converted. The map, supported settings and original JSON are
+                retained. Preset matches are approximate. Unity objects, custom
+                layers and overrides may look different.
               </p>
               <button onClick={close}>Review draft</button>
             </>
@@ -911,57 +1065,108 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
                   Save version
                 </button>
               </div>
-              {versions
-                .filter((v) => v.id !== 0)
-                .map((v) => (
-                  <div key={v.id} className="version">
-                    <b>{v.label}</b>
-                    {["Compare", "Reuse look"].map((s, i) => (
+              <div className="chips">
+                <button
+                  aria-pressed={!undoList}
+                  onClick={() => listUndo(false)}
+                >
+                  Saved versions
+                </button>
+                <button aria-pressed={undoList} onClick={() => listUndo(true)}>
+                  Undo history
+                </button>
+              </div>
+              {undoList ? (
+                hist.current.past
+                  .slice(-25)
+                  .reverse()
+                  .map((q, i) => (
+                    <button
+                      className="example"
+                      key={i}
+                      onClick={() => preview(q)}
+                    >
+                      {i + 1} edits back · {q.name} · {q.view} · {q.size}px
+                    </button>
+                  ))
+              ) : (
+                <input
+                  type="search"
+                  placeholder="Find a version"
+                  aria-label="Find a version"
+                  value={filter}
+                  onChange={(ev) => find(ev.target.value)}
+                />
+              )}
+              {!undoList &&
+                versions
+                  .filter(
+                    (v) =>
+                      v.id !== 0 &&
+                      v.label.toLowerCase().includes(filter.toLowerCase()),
+                  )
+                  .sort((a, b) => +pins.includes(b.id) - +pins.includes(a.id))
+                  .map((v) => (
+                    <div key={v.id} className="version">
+                      <b>{v.label}</b>
                       <button
-                        key={s}
+                        aria-pressed={pins.includes(v.id)}
                         onClick={() =>
-                          run("Loading…", async () => {
-                            const q = await api<Project>("restore", {
-                              id: v.id,
-                            });
-                            if (i) {
-                              let {
-                                hue,
-                                saturation,
-                                contrast,
-                                brightness,
-                                grain,
-                                outline,
-                                shadow,
-                                rim,
-                                ground,
-                                ink,
-                              } = q;
-                              change({
-                                hue,
-                                saturation,
-                                contrast,
-                                brightness,
-                                grain,
-                                outline,
-                                shadow,
-                                rim,
-                                ground,
-                                ink,
-                              });
-                            } else {
-                              setCandidate(q);
-                              setBefore(false);
-                            }
-                            close();
-                          })
+                          pin(
+                            pins.includes(v.id)
+                              ? pins.filter((id) => id !== v.id)
+                              : [...pins, v.id],
+                          )
                         }
                       >
-                        {s}
+                        Pin
                       </button>
-                    ))}
-                  </div>
-                ))}
+                      {["Compare", "Reuse look"].map((s, i) => (
+                        <button
+                          key={s}
+                          onClick={() =>
+                            run("Loading…", async () => {
+                              const q = await api<Project>("restore", {
+                                id: v.id,
+                              });
+                              if (i) {
+                                let {
+                                  hue,
+                                  saturation,
+                                  contrast,
+                                  brightness,
+                                  grain,
+                                  outline,
+                                  shadow,
+                                  rim,
+                                  ground,
+                                  ink,
+                                } = q;
+                                change({
+                                  hue,
+                                  saturation,
+                                  contrast,
+                                  brightness,
+                                  grain,
+                                  outline,
+                                  shadow,
+                                  rim,
+                                  ground,
+                                  ink,
+                                });
+                              } else {
+                                setCandidate(q);
+                                setBefore(false);
+                              }
+                              close();
+                            })
+                          }
+                        >
+                          {s}
+                        </button>
+                      ))}
+                    </div>
+                  ))}
             </>
           )}
           {modal === "Export" && (
@@ -977,6 +1182,29 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
                 </button>
                 <button onClick={() => choose([])}>Clear</button>
               </div>
+              <p>
+                {p.frames} frames · {p.size * 8} × {p.size * 8 * p.frames} px
+                compact atlas {p.studio.effects.hollow ? " + Hollow.png" : ""}
+              </p>
+              {p.frames > 1 && chosen.includes("Unreal") && (
+                <p>
+                  Unreal uses a static first frame. Import the atlas separately
+                  for animation.
+                </p>
+              )}
+              {p.studio.custom.length > 0 &&
+                chosen.some((k) => k !== "Unity") && (
+                  <p>
+                    Custom rules are included in Terrain.json. Outside Unity,
+                    automatic painting requires engine-specific setup.
+                  </p>
+                )}
+              {p.studio.effects.collision !== undefined && (
+                <p>
+                  Physics values are included as metadata. Check colliders and
+                  movement in each engine.
+                </p>
+              )}
               <div className="choices">
                 {engines.map(([k, label, tip]) => (
                   <label key={k} className={chosen.includes(k) ? "picked" : ""}>

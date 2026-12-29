@@ -1,0 +1,211 @@
+import React, { useState } from "react";
+import catalog from "./catalog.json";
+import { type Tools, type Layer, newLayer, times } from "./studio";
+import { api, color } from "./model";
+export const materials = new URL("./materials.png", import.meta.url).href;
+const decor = new URL("./decor.png", import.meta.url).href;
+export async function sample(url: string, i: number, n: number) {
+  const img = new Image();
+  img.src = url;
+  await img.decode();
+  const c = document.createElement("canvas");
+  c.width = c.height = n;
+  const g = c.getContext("2d")!;
+  g.imageSmoothingEnabled = false;
+  g.drawImage(img, 0, i * 16, 16, 16, 0, 0, n, n);
+  const b = g.getImageData(0, 0, n, n).data;
+  return times(n * n).map((j) =>
+    b[j * 4 + 3] ? (b[j * 4] << 16) + (b[j * 4 + 1] << 8) + b[j * 4 + 2] : -1,
+  );
+}
+export function Collection({ p, change, go, report }: Tools) {
+  const s = p.studio,
+    id = s.effects.catalog ?? 0;
+  const [biome, choose] = useState(
+      id > 104
+        ? Math.floor((id - 105) / 37)
+        : id
+          ? Math.floor((id - 1) / 4)
+          : 0,
+    ),
+    [kit, browse] = useState(id > 104),
+    [busy, wait] = useState(false);
+  const start = kit ? 104 + biome * 37 : biome * 4;
+  const [group, select] = useState<"materials" | "decor" | "colors">(
+      "materials",
+    ),
+    [index, pick] = useState(0);
+  const names = catalog[group],
+    img = group === "materials" ? materials : decor,
+    idx = Math.min(names.length - 1, index);
+  const chooseSet = (j: number) => {
+    const [name, frames] = catalog.entries[j];
+    const view = kit
+      ? "terrain"
+      : ["terrain", "terrain", "platform", "iso"][j % 4];
+    change({
+      name: String(name),
+      frames: +frames,
+      view,
+      preset: 0,
+      source: [],
+      studio: {
+        ...s,
+        effects: { ...s.effects, catalog: j + 1 },
+        order: [],
+        holds: [],
+      },
+    });
+    report("Changed base art. Custom layers and hand edits stay on top.");
+  };
+  const apply = async () => {
+    if (group === "colors") {
+      change({ studio: { ...s, palette: catalog.colors[idx][1] as number[] } });
+      return;
+    }
+    const art = await sample(img, idx, p.size);
+    if (group === "materials") change({ source: art });
+    else {
+      const layer: Layer = {
+        ...newLayer(9),
+        name: String(names[idx]),
+        art,
+        opacity: 100,
+        density: 45,
+      };
+      change({ studio: { ...s, layers: [...s.layers, layer] } });
+      go("Materials");
+    }
+  };
+  return (
+    <>
+      <label>
+        Biome
+        <select value={biome} onChange={(ev) => choose(+ev.target.value)}>
+          {times(26).map((i) => (
+            <option value={i} key={i}>
+              {String(catalog.entries[i * 4][0]).split(" · ")[0]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="chips">
+        <button aria-pressed={!kit} onClick={() => browse(false)}>
+          Presets
+        </button>
+        <button aria-pressed={kit} onClick={() => browse(true)}>
+          Kit · 37
+        </button>
+      </div>
+      <p>
+        Replaces the base, source and frame order. Existing edits and layers
+        stay on top. Undo to restore.
+      </p>
+      <div className="results optionsList">
+        {times(kit ? 37 : 4).map((i) => (
+          <button
+            key={i}
+            aria-pressed={id === start + i + 1 && !p.source.length}
+            onClick={() => chooseSet(start + i)}
+          >
+            {String(catalog.entries[start + i][0]).replace(/^.*? · /, "")}
+          </button>
+        ))}
+      </div>
+      <button
+        disabled={busy}
+        className="full"
+        onClick={async () => {
+          wait(true);
+          try {
+            const path = await api("kit", { project: p, biome });
+            if (path) report("37 sets saved to " + path);
+          } catch (err) {
+            report(String(err));
+          } finally {
+            wait(false);
+          }
+        }}
+      >
+        {busy ? "Exporting…" : "Export 37-piece kit"}
+      </button>
+      <p>
+        Writes PNGs and editable projects in a new folder with your map and
+        style. Individual hand edits stay in this project.
+      </p>
+      <div className="group">
+        <h2>Material library</h2>
+        <label>
+          Collection
+          <select
+            value={group}
+            onChange={(ev) => {
+              select(ev.target.value as typeof group);
+              pick(0);
+            }}
+          >
+            <option value="materials">Surfaces · 156</option>
+            <option value="decor">Decorations · 312</option>
+            <option value="colors">Palettes · 78</option>
+          </select>
+        </label>
+        <label>
+          Selection
+          <select value={idx} onChange={(ev) => pick(+ev.target.value)}>
+            {names.map((v, j) => (
+              <option key={j} value={j}>
+                {Array.isArray(v) ? v[0] : v}
+              </option>
+            ))}
+          </select>
+        </label>
+        {group === "colors" ? (
+          <div className="bar">
+            {(catalog.colors[idx][1] as number[]).map((v, j) => (
+              <i
+                key={j}
+                style={{ background: color(v), height: 30, flex: 1 }}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="chips">
+            {times(6).map((j) => {
+              const k = idx - (idx % 6) + j;
+              return (
+                <button
+                  key={j}
+                  aria-label={String(names[k])}
+                  aria-pressed={idx === k}
+                  onClick={() => pick(k)}
+                >
+                  <span
+                    className="thumb"
+                    style={{
+                      height: 32,
+                      width: 32,
+                      backgroundImage: "url(" + img + ")",
+                      backgroundSize: "32px auto",
+                      backgroundPosition: "0 -" + k * 32 + "px",
+                    }}
+                  />
+                </button>
+              );
+            })}
+          </div>
+        )}
+        <button
+          className="full"
+          disabled={group === "decor" && s.layers.length >= 32}
+          onClick={() => apply().catch((e) => report(String(e)))}
+        >
+          {group === "materials"
+            ? "Use as source tile"
+            : group === "decor"
+              ? "Add decoration layer"
+              : "Apply palette"}
+        </button>
+      </div>
+    </>
+  );
+}

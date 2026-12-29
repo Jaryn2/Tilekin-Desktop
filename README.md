@@ -1,8 +1,14 @@
-# Tilekin Studio 0.1.0
+# Tilekin Studio 0.2.0 preview
 
 Standalone Rust and Tauri desktop editor with a React and TypeScript interface. It runs without a game engine. The Unity package remains a separate product. Studio never discovers, updates or installs into existing game projects automatically.
 
-## Download the desktop preview
+[Read the preview guide and verification notes](STUDIO-PREVIEW.md) · [Open the Tidepool Trail project](Samples/Tidepool%20Trail.tilekin)
+
+![Workshop transition brushes and editable test grid](docs/junctions.png)
+
+## Previous downloads for 0.1.0
+
+These installers predate the new Workshop tools. Keep a separate copy of each project when testing the preview.
 
 | System | Install Tilekin Studio | Offline guide |
 | --- | --- | --- |
@@ -36,12 +42,12 @@ Open Tilekin Studio from the applications menu or run `tilekin-studio` as your r
 
 ## Make your first tileset
 
-1. Start in Classic and pick a terrain. Click the book icon for ten guided lessons.
+1. Start in Classic and pick a terrain. Click the book icon for 28 guided lessons.
 2. Try Hollow in Test map. Paint with the pencil or erase a few squares. Arrow keys and Space work on the focused canvas. Switch to Atlas to see all 64 cells.
 3. In Advanced, choose a game type and a rule mode. Four neighbors use sides. Eight include diagonals. Off keeps fill variants.
 4. Select Draw to import a PNG or paint one tile. Choose the tile size first. Studio uses nearest-neighbor scaling, handles alpha as a cutout and derives borders from that source. Switching presets replaces source artwork. Undo restores it.
 5. In Workshop, adjust the outline, rim light, shading or grain. The seed changes variation placement. Color swatches represent frequent colors from frame one.
-6. Set 1–8 frames and 1–30 fps in Advanced. Use random starts or speed variation. Pause and click a frame to inspect all cells together. With reduced motion active, press Play to start.
+6. Set 1–16 frames and 1–60 fps in Advanced. Use random starts or speed variation. Pause and click a frame to inspect all cells together. With reduced motion active, press Play to start.
 7. Use Ctrl+S to save your editable project or Ctrl+Shift+S to save a copy. Ctrl+Z undoes an edit and Ctrl+Shift+Z redoes it. On Mac, use Command in place of Ctrl. Use the history icon to save named versions, compare them or reuse their color settings.
 8. Select Export, choose one or more targets and pick a parent folder. Each target gets a README with setup instructions. Generated files in the same export folder are replaced on subsequent exports. Keep your own changes elsewhere. Use a fresh folder when reducing frame count if you need an exact loose-sprite inventory.
 9. Enable Refresh exports on Save to update generated assets after saving the current document. This selection lasts for this session. Import the updated files in the target editor as needed.
@@ -81,7 +87,7 @@ command = "/Applications/Tilekin Studio.app/Contents/MacOS/tilekin-studio"
 args = ["mcp"]
 ```
 
-The process supports initialize, ping, tools/list and tools/call. Its tools operate on supplied documents and never write to the running editor. Pass an object with an optional project and, for propose, a prompt. The four names are catalog, propose, preview and validate. Omitting project uses the default terrain. Preview returns image content in MCP. A client can save a proposed JSON document as a .tilekin file for review in Studio.
+The process supports initialize, ping, tools/list and tools/call. Its tools operate on supplied documents and never write to the running editor. Pass an object with an optional project and, for propose, a prompt. Standalone tools include catalog, propose, preview, validate, inspect, palette, variants, rules, describe and patch. Use AI → Connect for a live review session. Omitting project uses the default terrain. Preview returns image content in MCP. A client can save a proposed JSON document as a .tilekin file for review in Studio.
 
 Start the executable with serve for opt-in REST. It prints a loopback URL with a random port and a bearer credential to standard error. Send POST requests to /v1/catalog, /v1/propose, /v1/preview or /v1/validate with the same JSON argument object. Include Content-Length and Authorization with the exact Bearer value printed at startup. Browser Origin headers, foreign Host values and requests above 2 MB are rejected. REST preview returns base64 PNG bytes, cell IDs, a playback sequence and a neighbor lookup. Keep the credential private. Stop with Control-C. No service starts on desktop launch.
 
@@ -114,9 +120,17 @@ export STUDIO="$PWD/target/release/tilekin-studio"
 export CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 python3 tests/protocol.py "$STUDIO"
 python3 tests/files.py "$STUDIO"
+cargo test --release --locked mcp_loopback -- --ignored
 node tests/ui.mjs
 "$STUDIO" export "Samples/Clover Cay.tilekin" QA
 node tests/adapters.mjs QA
 ```
 
 The file checks need Pillow and pytiled-parser. The UI harness supplies file-dialog stubs, sends rendering and proposal requests to Rust, and needs Chrome. To test the Phaser 3 scene, run tests/phaser.mjs with Node, the path to phaser.js and the path to QA/Phaser. The optional ignored Rust test codex_preview sends a real synthetic request to the signed-in account. See VERIFICATION.md for the checks performed and the remaining limits.
+
+
+### Preview fixtures
+
+The desktop app uses the bundled art archive. Rebuilding it is optional. In a disposable Unity project with Tilekin 8.1 reference generators, use scripts/Generate.cs.txt as an editor script and execute Generate.Run. Pack the resulting studio-catalog directory with scripts/pack_catalog.py. Normal desktop builds require only the committed data.
+
+For tests/Check.cs, use a disposable Unity project with the Clover Cay Unity export at Assets/Desktop and the test under Assets/Desktop/Editor. Run Check.Run in batch mode. For tests/TideTest.cs, export Samples/Tidepool Trail.tilekin into the same location, copy the test under Editor and run TideTest.Run. These checks generate and rebuild test assets.

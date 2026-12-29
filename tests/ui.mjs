@@ -20,7 +20,9 @@ const server = createServer((req, res) => {
       ? "text/css"
       : file.endsWith(".js")
         ? "application/javascript"
-        : "text/html",
+        : file.endsWith(".png")
+          ? "image/png"
+          : "text/html",
   );
   res.end(readFileSync(file));
 });
@@ -39,6 +41,7 @@ try {
   let draft,
     targets = [];
   await t.exposeFunction("bridge", (cmd, { op, args }) => {
+    if (op === "connection") return { active: false };
     if (op === "versions") return [];
     if (op === "draft") {
       draft = args.project;
@@ -107,6 +110,8 @@ try {
   await click("Bright lava platform with grain");
   await click("Preview changes");
   await click("Current");
+  await click("Split");
+  await t.locator(".wipe").waitFor();
   await click("Proposed");
   await click("Apply");
   await click("Tutorials");
@@ -159,14 +164,15 @@ try {
   await click("Play");
   await click("Pause");
   for (const n of [8, 16, 24, 32, 48, 64]) {
-    console.log("Tile size",n); await t.getByLabel("Tile size").selectOption(String(n));
+    console.log("Tile size", n);
+    await t.getByLabel("Tile size").selectOption(String(n));
     await t.waitForFunction(
       (n) => document.querySelector(".field canvas").width === n * 12,
       n,
     );
   }
   await t.getByLabel("Tile size").selectOption("16");
-  for (let step = 1; step <= 10; step++) {
+  for (let step = 1; step <= 28; step++) {
     await click("Tutorials");
     await t
       .getByRole("dialog")
@@ -175,6 +181,170 @@ try {
       .click();
     await t.waitForSelector(".teach");
     await click("End tutorial");
+  }
+  console.log("Tutorials passed");
+  const select = async (page) => {
+    await t
+      .getByLabel("Workshop section", { exact: true })
+      .selectOption({ label: page });
+    await t.locator("#studio-" + page).waitFor();
+  };
+  await click("Workshop");
+  await select("Styles");
+  await click("Woodcut");
+  await t.waitForTimeout(350);
+  await click("Sea glass");
+  await t.waitForTimeout(350);
+  await click("Remove");
+  await select("Collection");
+  await click("Kit · 37");
+  await click("Presets");
+  await click("Heartland");
+  await click("Use as source tile");
+  await t.waitForTimeout(650);
+  assert.equal(draft.source.length, draft.size ** 2);
+  await click("Heartland");
+  await select("Materials");
+  await click("Add layer");
+  await t
+    .getByRole("combobox", { name: "Blend", exact: true })
+    .selectOption("1");
+  await click("Duplicate layer");
+  await click("Move earlier");
+  await click("Lock layer");
+  await click("Save material");
+  await select("Color");
+  await click("Extract six inks");
+  await t.getByLabel("Ink 1", { exact: true }).waitFor();
+  await select("Rules");
+  await click("Add rule");
+  await click("Require NE");
+  await click("Require NE");
+  await click("Save rules");
+  await select("Animation");
+  await click("Duplicate");
+  await click("Earlier");
+  await click("Insert blank");
+  await t.locator(".desk input[type=range]").first().fill("5");
+  await click("Reverse");
+  await click("Edit frame");
+  await click("Mirror X");
+  await t.locator(".zoom canvas").click();
+  await t.waitForTimeout(450);
+  assert.ok(
+    !(await t
+      .locator("footer")
+      .innerText()
+      .then((x) => /error|invalid|expected/i.test(x))),
+    await t.locator("footer").innerText(),
+  );
+  await click("Lock all frames");
+  await t.getByText("Unlock", { exact: true }).waitFor();
+  await t.waitForTimeout(300);
+  assert.equal(draft.studio.custom[0].excluded, 2);
+  assert.equal(draft.studio.locked[0], 46);
+  assert.equal(draft.frames, 6);
+  assert.equal(draft.studio.holds[1], 5);
+  assert.equal(draft.studio.layers.length, 2);
+  assert.equal(Object.keys(draft.studio.edits).length, 6);
+  await select("Junctions");
+  await click("Capture current fill");
+  await click("Add surface");
+  await t
+    .getByRole("combobox", { name: "Seam", exact: true })
+    .selectOption("2");
+  await click("Play foam");
+  await click("Island");
+  await click("Pause foam");
+  await t.waitForFunction(() =>
+    document
+      .querySelector(".joinGrid")
+      ?.style.backgroundImage.includes("data:image"),
+  );
+  await t.waitForTimeout(320);
+  assert.equal(draft.studio.junction.pairs[0].edge, 2);
+  await select("Quality");
+  await click("Match opposite edges");
+  await select("Export");
+  await t
+    .locator(".desk")
+    .getByRole("button", { name: "Hollow", exact: true })
+    .click();
+  await t.waitForFunction(
+    () => document.querySelector(".output")?.width === 320,
+  );
+  await select("Playtest");
+  await click("Restart");
+  await t.keyboard.press("ArrowRight");
+  await select("Library");
+  await click("Save style");
+  await select("Settings");
+  await t
+    .getByRole("combobox", { name: "Theme", exact: true })
+    .selectOption("light");
+  for (const theme of ["light", "dark"]) {
+    await select("Settings");
+    await t
+      .getByRole("combobox", { name: "Theme", exact: true })
+      .selectOption(theme);
+    for (const section of [
+      "Junctions",
+      "Collection",
+      "Pixels",
+      "Rules",
+      "Animation",
+      "Materials",
+      "Styles",
+      "Shape",
+      "Details",
+      "Environment",
+      "Color",
+      "Variations",
+      "Transitions",
+      "Quality",
+      "Physics",
+      "Playtest",
+      "Export",
+      "Library",
+      "Settings",
+    ]) {
+      await select(section);
+      for (const width of [1340, 980, 820, 700, 680, 640, 320]) {
+        await t.setViewportSize({ width, height: 790 });
+        await t.evaluate((w) => {
+          document.documentElement.dir = w === 700 ? "rtl" : "ltr";
+          document.documentElement.style.zoom = w === 640 ? "2" : "1";
+        }, width);
+        const excess = await t.evaluate(() =>
+          Math.max(
+            0,
+            ...["body", "main", ".desk", "aside"].flatMap((s) =>
+              [...document.querySelectorAll(s)].map(
+                (el) => el.scrollWidth - el.clientWidth,
+              ),
+            ),
+          ),
+        );
+        assert.ok(excess <= 2, [theme, section, width, excess].join(" "));
+        if (
+          width === 1340 &&
+          [
+            "Junctions",
+            "Pixels",
+            "Rules",
+            "Animation",
+            "Materials",
+            "Playtest",
+            "Export",
+          ].includes(section)
+        ) {
+          await t.waitForTimeout(200);
+          await t.screenshot({
+            path: "../studio-" + theme + "-" + section + ".png",
+          });
+        }
+      }
+    }
   }
   assert.deepEqual(errors, []);
   console.log("Editor checks passed");

@@ -4,8 +4,15 @@
 )]
 mod ase;
 mod automation;
+mod catalog;
+mod connect;
 mod core;
+mod edge;
 mod export;
+mod junction;
+mod motion;
+mod studio;
+mod style;
 use crate::core::*;
 use serde_json::{json, Value};
 use std::{
@@ -20,10 +27,36 @@ struct Dest {
     folder: Option<PathBuf>,
 }
 fn read(path: &Path) -> Res<Vec<u8>> {
-    if fs::metadata(path).map_err(err)?.len() > 16 * 1024 * 1024 {
-        return Err("Choose a file under 16 MB.".into());
+    if fs::metadata(path).map_err(err)?.len() > 64 * 1024 * 1024 {
+        return Err("Choose a file under 64 MB.".into());
     }
     fs::read(path).map_err(err)
+}
+fn backup_project(path: &Path, bytes: &[u8]) -> Res<()> {
+    if !path.is_file() {
+        return Ok(());
+    }
+    let old = read(path)?;
+    if old == bytes {
+        return Ok(());
+    }
+    let backup = path.with_extension("previous.tilekin");
+    let owner = path.with_extension("previous.owner");
+    let label = format!(
+        "Tilekin backup for {}",
+        path.file_name().unwrap_or_default().to_string_lossy()
+    );
+    if backup.is_symlink()
+        || owner.is_symlink()
+        || ((backup.exists() || owner.exists())
+            && fs::read(&owner).ok().as_deref() != Some(label.as_bytes()))
+    {
+        return Err("A previous copy with that name already exists. Use Save As.".into());
+    }
+    if !owner.exists() {
+        export::atomic(&owner, label.as_bytes())?
+    }
+    export::atomic(&backup, &old)
 }
 fn safe(s: &str) -> String {
     s.chars()
@@ -39,8 +72,43 @@ fn safe(s: &str) -> String {
 }
 fn db(path: &Path, op: &str, a: &Value) -> Res<Value> {
     fs::create_dir_all(path).map_err(err)?;
-    let conn = rusqlite::Connection::open(path.join("Library.sqlite3")).map_err(err)?;
-    conn.execute_batch("CREATE TABLE IF NOT EXISTS library (id INTEGER PRIMARY KEY, label TEXT NOT NULL, payload TEXT NOT NULL);").map_err(err)?;
+    let mut conn = rusqlite::Connection::open(path.join("Studio2.sqlite3")).map_err(err)?;
+    conn.busy_timeout(std::time::Duration::from_secs(4))
+        .map_err(err)?;
+    let previous = path.join("Library.sqlite3");
+    if conn
+        .query_row("PRAGMA user_version", [], |row| row.get::<_, i32>(0))
+        .map_err(err)?
+        == 0
+    {
+        let tx = conn.transaction().map_err(err)?;
+        tx.execute_batch("CREATE TABLE IF NOT EXISTS library (id INTEGER PRIMARY KEY, label TEXT NOT NULL, payload TEXT NOT NULL);").map_err(err)?;
+        if previous.is_file() {
+            let old = rusqlite::Connection::open_with_flags(
+                previous,
+                rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+            )
+            .map_err(err)?;
+            let mut query = old
+                .prepare("SELECT id,label,payload FROM library")
+                .map_err(err)?;
+            let mut rows = query.query([]).map_err(err)?;
+            while let Some(row) = rows.next().map_err(err)? {
+                tx.execute(
+                    "INSERT OR IGNORE INTO library VALUES(?1,?2,?3)",
+                    rusqlite::params![
+                        row.get::<_, i64>(0).map_err(err)?,
+                        row.get::<_, String>(1).map_err(err)?,
+                        row.get::<_, String>(2).map_err(err)?
+                    ],
+                )
+                .map_err(err)?;
+            }
+        }
+        tx.execute_batch("PRAGMA user_version=2").map_err(err)?;
+        tx.commit().map_err(err)?;
+    }
+
     match op {
         "snapshot" | "draft" => {
             let p = Project::read(a["project"].clone())?;
@@ -93,8 +161,21 @@ fn db(path: &Path, op: &str, a: &Value) -> Res<Value> {
 async fn action(app: tauri::AppHandle, op: String, args: Value) -> Res<Value> {
     let state = app.state::<Mutex<Dest>>();
     let project = || Project::read(args["project"].clone());
+    let conn = app.state::<connect::Connection>();
+    let live = conn.0.lock().map_err(err)?.clone();
     match op.as_str() {
-        "preview" | "validate" | "catalog" | "propose" => {
+        "connect" => connect::start(&conn),
+        "disconnect" => {
+            let mut s = live.lock().map_err(err)?;
+            *s = Default::default();
+            s.local("connection", &args)
+        }
+        "approve" => connect::approve(live, &args).await,
+        "connection" | "share" | "review" | "decline" | "permissions" | "config" => {
+            live.lock().map_err(err)?.local(&op, &args)
+        }
+        "junction" | "inspect" | "palette" | "variants" | "rules" | "patch" | "describe"
+        | "preview" | "validate" | "catalog" | "propose" => {
             tauri::async_runtime::spawn_blocking(move || automation::operation(&op, args))
                 .await
                 .map_err(err)?
@@ -111,6 +192,43 @@ async fn action(app: tauri::AppHandle, op: String, args: Value) -> Res<Value> {
         "snapshot" | "versions" | "restore" | "draft" => {
             db(&app.path().app_data_dir().map_err(err)?, &op, &args)
         }
+        "importStyle" => {
+            let Some(f) = rfd::AsyncFileDialog::new()
+                .add_filter("Tilekin art style", &["json"])
+                .pick_file()
+                .await
+            else {
+                return Ok(Value::Null);
+            };
+            let bytes = read(f.path())?;
+            let v: Value =
+                serde_json::from_slice(bytes.strip_prefix(&[0xef, 0xbb, 0xbf]).unwrap_or(&bytes))
+                    .map_err(err)?;
+            let a: style::Art = serde_json::from_value(v["style"].clone())
+                .map_err(|_| "Choose a Tilekin style JSON file. For designs, use File → Open.")?;
+            a.check()?;
+            Ok(json!(a))
+        }
+        "exportStyle" => {
+            let p = project()?;
+            let a = p.studio.look.ok_or("Choose a style first.")?;
+            let Some(f) = rfd::AsyncFileDialog::new()
+                .add_filter("Tilekin art style", &["json"])
+                .set_file_name("Tilekin style.json")
+                .save_file()
+                .await
+            else {
+                return Ok(Value::Null);
+            };
+            if f.path().extension().is_none_or(|v| v != "json") {
+                return Err("Choose a .json filename.".into());
+            }
+            export::atomic(
+                f.path(),
+                &serde_json::to_vec_pretty(&json!({"style":a})).map_err(err)?,
+            )?;
+            Ok(json!(f.path()))
+        }
         "open" => {
             let Some(f) = rfd::AsyncFileDialog::new()
                 .add_filter("Tilekin or Unity JSON", &["tilekin", "json"])
@@ -119,10 +237,17 @@ async fn action(app: tauri::AppHandle, op: String, args: Value) -> Res<Value> {
             else {
                 return Ok(Value::Null);
             };
-            let v: Value = serde_json::from_slice(&read(f.path())?).map_err(err)?;
+            let bytes = read(f.path())?;
+            let v: Value =
+                serde_json::from_slice(bytes.strip_prefix(&[0xef, 0xbb, 0xbf]).unwrap_or(&bytes))
+                    .map_err(err)?;
+            if v["style"].is_object() {
+                return Err("Import style files in Workshop → Styles → Import style.".into());
+            }
+            let current = v["schema"] == 2;
             let p = Project::read(v)?;
             let mut d = state.lock().map_err(err)?;
-            d.file = if f.path().extension().is_some_and(|e| e == "tilekin") {
+            d.file = if current && f.path().extension().is_some_and(|e| e == "tilekin") {
                 Some(f.path().into())
             } else {
                 None
@@ -133,6 +258,47 @@ async fn action(app: tauri::AppHandle, op: String, args: Value) -> Res<Value> {
         "new" => {
             *state.lock().map_err(err)? = Dest::default();
             Ok(json!(Project::default()))
+        }
+        "kit" => {
+            let p = project()?;
+            let biome = args["biome"]
+                .as_u64()
+                .filter(|&i| i < 26)
+                .ok_or("Choose a biome")? as usize;
+            let Some(folder) = rfd::AsyncFileDialog::new()
+                .set_title("Choose a parent for 37 coordinated sets")
+                .pick_folder()
+                .await
+            else {
+                return Ok(Value::Null);
+            };
+            let path = folder.path().join(format!("Tilekin Kit - {}", biome + 1));
+            let dest = path.clone();
+            tauri::async_runtime::spawn_blocking(move || catalog::kit(&p, biome, &dest))
+                .await
+                .map_err(err)??;
+            Ok(json!(path))
+        }
+        "gif" => {
+            let p = project()?;
+            let k = args["k"]
+                .as_u64()
+                .filter(|&k| k < 64)
+                .ok_or("Choose a tile")? as u32;
+            let Some(file) = rfd::AsyncFileDialog::new()
+                .set_file_name(format!("{}-{k}.gif", safe(&p.name)))
+                .add_filter("GIF", &["gif"])
+                .save_file()
+                .await
+            else {
+                return Ok(Value::Null);
+            };
+            let path = file.path();
+            if path.extension().is_none_or(|e| e != "gif") {
+                return Err("Use a .gif filename".into());
+            }
+            export::atomic(path, &export::tile_gif(&p, k)?)?;
+            Ok(json!(path))
         }
         "save" | "copy" | "png" => {
             let p = project()?;
@@ -157,10 +323,22 @@ async fn action(app: tauri::AppHandle, op: String, args: Value) -> Res<Value> {
                 path
             };
             let bytes = if img {
-                png(&p.atlas())
+                if p.studio.on("hollow") {
+                    png(&studio::hollow(&p.atlas()))
+                } else {
+                    png(&p.atlas())
+                }
             } else {
                 serde_json::to_vec(&p).map_err(err)?
             };
+            if !img && bytes.len() > 64 * 1024 * 1024 {
+                return Err(
+                    "Project exceeds 64 MiB. Remove some locked frames before saving.".into(),
+                );
+            }
+            if !img {
+                backup_project(&path, &bytes)?;
+            }
             export::atomic(&path, &bytes)?;
             if !img {
                 state.lock().map_err(err)?.file = Some(path.clone())
@@ -209,6 +387,7 @@ fn main() {
     }
     tauri::Builder::default()
         .manage(Mutex::new(Dest::default()))
+        .manage(connect::Connection::default())
         .invoke_handler(tauri::generate_handler![action])
         .run(tauri::generate_context!())
         .expect("Tilekin desktop startup failed");
@@ -216,6 +395,39 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn preserve_older_projects() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("My.tilekin");
+        let other = path.with_extension("previous.tilekin");
+        fs::write(&path, b"draft").unwrap();
+        fs::write(&other, b"handmade").unwrap();
+        assert!(backup_project(&path, b"new").is_err());
+        assert_eq!(fs::read(&other).unwrap(), b"handmade");
+        fs::remove_file(&other).unwrap();
+        backup_project(&path, b"new").unwrap();
+        assert_eq!(fs::read(&other).unwrap(), b"draft");
+        let mut old = json!(Project::default());
+        old["schema"] = json!(1);
+        old.as_object_mut().unwrap().remove("studio");
+        let file = dir.path().join("Library.sqlite3");
+        let original = rusqlite::Connection::open(&file).unwrap();
+        original
+            .execute_batch("CREATE TABLE library(id INTEGER PRIMARY KEY,label TEXT,payload TEXT)")
+            .unwrap();
+        original
+            .execute(
+                "INSERT INTO library VALUES(0,'Draft',?1)",
+                [old.to_string()],
+            )
+            .unwrap();
+        drop(original);
+        let bytes = fs::read(&file).unwrap();
+        let recovered = db(dir.path(), "restore", &json!({"id":0})).unwrap();
+        assert_eq!(recovered["schema"], 2);
+        db(dir.path(), "draft", &json!({"project":recovered})).unwrap();
+        assert_eq!(fs::read(&file).unwrap(), bytes);
+    }
     #[test]
     fn library_round_trip() {
         let root = tempfile::tempdir().unwrap();

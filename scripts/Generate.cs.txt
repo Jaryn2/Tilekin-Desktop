@@ -1,0 +1,42 @@
+using System;
+using System.IO;
+using System.Linq;
+using Tilekin;
+using UnityEngine;
+using System.Collections.Generic;
+public static class Generate {
+ static string root=Path.GetFullPath("../studio-catalog");
+ static void Write(string name,int[] pixels,int w) {
+   var bytes=new byte[pixels.Length*4];for(int i=0;i<pixels.Length;i++){int c=pixels[i]; if(c<0)continue;bytes[i*4]=(byte)(c>>16);bytes[i*4+1]=(byte)(c>>8);bytes[i*4+2]=(byte)c;bytes[i*4+3]=255;}
+   File.WriteAllBytes(Path.Combine(root,name+".rgba"),bytes);
+ }
+ public static void Run(){
+ Directory.CreateDirectory(root);
+ File.WriteAllLines(Path.Combine(root,"presets.txt"),Library.Presets);
+ File.WriteAllLines(Path.Combine(root,"materials.txt"),Library.Materials);
+ File.WriteAllLines(Path.Combine(root,"decor.txt"),Library.Decorations);
+ File.WriteAllLines(Path.Combine(root,"colors.txt"),Library.Schemes.Select((v,i)=>v+"|"+string.Join(",",Library.Scheme(i))));
+ for(int i=0;i<Library.Presets.Length;i++) {
+   var p=Library.Preset(i);var g=new Loom(p);
+   Write("preset"+i,Enumerable.Range(0,p.Frames).SelectMany(f=>g.Sheet(f)).ToArray(),128);
+   File.WriteAllText(Path.Combine(root,"preset"+i+".json"),JsonUtility.ToJson(p));
+ }
+ for(int j=0;j<2;j++) {
+ var all=new List<int>();
+ int len=j==0?Library.Materials.Length:Library.Decorations.Length;
+ for(int i=0;i<len;i++){
+    var p=Library.Preset(0);p.animate=false;p.parts.Clear();var l=Library.New(j==0?PartType.Surface:PartType.Decoration,i);
+    l.density=100;l.placement=Placement.Center;l.scale=85;p.parts.Add(l);
+    var g=new Loom(p);all.AddRange(g.Tile(46,0));
+ }
+ Write(j==0?"materials":"decor",all.ToArray(),16);
+ }
+ var kit=new List<string>();
+ for(int b=0;b<26;b++)for(int i=0;i<37;i++){
+    var p=Library.Kit(b,i);var g=new Loom(p);
+    Write("kit"+kit.Count,Enumerable.Range(0,p.Frames).SelectMany(f=>g.Sheet(f)).ToArray(),128);kit.Add(p.title);
+ }
+ File.WriteAllLines(Path.Combine(root,"kit.txt"),kit);
+ Debug.Log("TILEKIN_CATALOG_DONE");
+ }
+}

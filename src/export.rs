@@ -118,6 +118,9 @@ pub fn export(p: &Project, root: &Path, targets: &[String]) -> Res<()> {
     if targets.is_empty() || targets.iter().any(|s| !TARGETS.contains(&s.as_str())) {
         return Err("Choose one or more supported destinations.".into());
     }
+    if targets.iter().any(|t| t == "Godot") && p.timeline().len() * 8 * p.size as usize > 16384 {
+        return Err("Godot animation would exceed 16,384 pixels. Shorten holds or the end pause, reduce tile size or deselect Godot.".into());
+    }
     if root.is_symlink() {
         return Err("Choose a direct export folder instead of a linked destination.".into());
     }
@@ -140,18 +143,11 @@ pub fn export(p: &Project, root: &Path, targets: &[String]) -> Res<()> {
     let ids = p.indices();
     let n = p.size;
     let seq = p.timeline();
-    let mut offsets = vec![];
-    let mut speeds = vec![];
-    for i in 0..ids.len() {
-        let h = hash((i % p.w) as u32, (p.h - 1 - i / p.w) as u32, p.seed);
-        offsets.push(if p.random { h as usize % seq.len() } else { 0 });
-        speeds.push(
-            p.fps as f32
-                * (1. + ((h >> 8) % 201) as f32 * p.spread as f32 / 10000.
-                    - p.spread as f32 / 100.),
-        )
-    }
-    let meta = json!({"version":1,"size":n,"frames":p.frames,"fps":p.fps,"seed":p.seed,"random":p.random,"spread":p.spread,"w":p.w,"h":p.h,"view":p.view,"ids":ids,"timeline":seq,"lookup":table(p.rules),"masks":masks(),"offsets":offsets,"speeds":speeds});
+    let timing = p.timing();
+    let mut meta = json!({"junction":{"surfaces":p.studio.junction.surfaces.iter().map(|a|json!({"pixels":a})).collect::<Vec<_>>(),"pairs":p.studio.junction.pairs,"sides":p.studio.junction.sides,"fps":p.studio.junction.fps,"map":p.studio.junction.map},"version":1,"size":n,"frames":p.frames,"fps":p.fps,"seed":p.seed,"random":p.random,"spread":p.spread,"w":p.w,"h":p.h,"view":p.view,"ids":ids,"timeline":seq,"lookup":p.lookup(),"automatic":table(p.rules),"custom":p.studio.custom,"patch":p.studio.get("patch"),"offset":p.studio.get("offset"),"diagonal":p.studio.on("diagonal"),"separate":p.studio.on("separate"),"useHollow":p.studio.on("hollow"),"collision":p.studio.effects.get("collision").copied().unwrap_or(1),"shapes":p.studio.shapes,"physics":p.studio.effects,"footstep":p.studio.footstep,"rules":p.rules,"weights":p.studio.weights,"freeze":p.studio.on("freeze"),"only":p.studio.on("only"),"fixedFill":p.studio.on("fixed"),"hollow":crate::studio::hollow_slots(),"masks":masks()});
+    meta.as_object_mut()
+        .unwrap()
+        .extend(timing.as_object().unwrap().clone());
     let tiles:Vec<_>=(0..64u32).map(|k|json!({"id":k,"animation":seq.iter().map(|f|json!({"tileid":64*f+k,"duration":(1000./p.fps as f32).round() as u32})).collect::<Vec<_>>()})).collect();
     let map = json!({"version":"1.10","tiledversion":"1.10.2","type":"map","orientation":if p.view=="iso"{"isometric"}else{"orthogonal"},"renderorder":"right-down","infinite":false,"width":p.w,"height":p.h,"tilewidth":n,"tileheight":n,"nextobjectid":1,"nextlayerid":2,"layers":[{"id":1,"name":"Terrain","width":p.w,"height":p.h,"type":"tilelayer","opacity":1,"visible":true,"x":0,"y":0,"data":ids.iter().map(|v|v+1).collect::<Vec<_>>()}],"tilesets":[{"firstgid":1,"name":"Atlas","image":"Atlas.png","imagewidth":n*8,"imageheight":n*8*p.frames,"tilewidth":n,"tileheight":n,"margin":0,"spacing":0,"columns":8,"tilecount":64*p.frames,"tiles":tiles}]});
     for target in targets {
@@ -168,10 +164,20 @@ pub fn export(p: &Project, root: &Path, targets: &[String]) -> Res<()> {
         };
         save(".tilekin-export", b"1")?;
         save("Atlas.png", &raw)?;
+        if p.studio.on("hollow") {
+            save("Hollow.png", &png(&crate::studio::hollow(&a)))?;
+        }
+        if p.studio.junction.surfaces.len() >= 2 {
+            save("Transitions.png", &png(&p.studio.junction.render(n, 0)))?;
+        }
         save("Terrain.json", meta.to_string().as_bytes())?;
         save("Map.json", map.to_string().as_bytes())?;
         let note = match target.as_str() {
             "Unity" => {
+                save(
+                    "StudioJunction.cs",
+                    include_bytes!("../templates/StudioJunction.cs"),
+                )?;
                 save(
                     "StudioTerrain.cs",
                     include_bytes!("../templates/StudioTerrain.cs"),
@@ -180,7 +186,7 @@ pub fn export(p: &Project, root: &Path, targets: &[String]) -> Res<()> {
                     "Editor/StudioImport.cs",
                     include_bytes!("../templates/StudioImport.cs"),
                 )?;
-                "Copy the Unity folder under Assets. Install Unity 2D Tilemap first. Select Terrain.json and use Assets > Tilekin Desktop > Build palette from Terrain.json. The top brush connects terrain. Rebuild after syncing. Keep only one copy of the scripts per project."
+                "Copy the Unity folder under Assets. Install Unity 2D Tilemap first. Select Terrain.json and use Assets > Tilekin Desktop > Build palette from Terrain.json. The brush at (0,2) connects terrain automatically. Transition brushes sit two cells above it. When rules are enabled the third slot uses your ordered custom rules. Use Build standard static palette for an independent folder of built-in Unity Tiles without rules or animation. To append, select Terrain.json and a palette prefab in another folder, then Assets > Tilekin Desktop > Append to selected palette. Rebuild after syncing. Keep only one copy of the scripts per project."
             }
             "Godot" => {
                 let mut g = RgbaImage::new(8 * n, 8 * n * seq.len() as u32);
@@ -202,7 +208,7 @@ pub fn export(p: &Project, root: &Path, targets: &[String]) -> Res<()> {
                     "AutoTiles.csv",
                     format!(
                         "mask,index\n{}",
-                        table(p.rules)
+                        p.lookup()
                             .iter()
                             .enumerate()
                             .map(|(i, k)| format!("{i},{}", k + 1))
@@ -323,4 +329,25 @@ pub fn export(p: &Project, root: &Path, targets: &[String]) -> Res<()> {
         save("README.txt",format!("Tilekin Studio / {target}\n{}\n{n} px tiles, {} frames, {} fps, {} by {} map.\n\n{note}\n\nAtlas.png uses 8 columns by 8 rows per frame. Terrain.json contains row-major zero-based IDs. Add 64 per animation frame. For isometric artwork check grid transforms in your engine. Keep edits outside generated files.",p.name,p.frames,p.fps,p.w,p.h).as_bytes())?;
     }
     Ok(())
+}
+
+pub fn tile_gif(p: &Project, k: u32) -> Res<Vec<u8>> {
+    let mut b = vec![];
+    let a = p.atlas();
+    let n = p.size;
+    {
+        let mut g = GifEncoder::new(&mut b);
+        g.set_repeat(Repeat::Infinite).map_err(err)?;
+        for f in p.timeline() {
+            let img = crop_imm(&a, k % 8 * n, (f * 8 + k / 8) * n, n, n).to_image();
+            g.encode_frame(Frame::from_parts(
+                img,
+                0,
+                0,
+                Delay::from_numer_denom_ms(1000, p.fps),
+            ))
+            .map_err(err)?
+        }
+    }
+    Ok(b)
 }

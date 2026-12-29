@@ -17,6 +17,7 @@ pub const ART: [&[u8]; 12] = refs!(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11);
 #[serde(default, deny_unknown_fields)]
 pub struct Project {
     pub schema: u8,
+    pub studio: crate::studio::Studio,
     pub name: String,
     pub preset: usize,
     pub size: u32,
@@ -48,7 +49,8 @@ pub struct Project {
 impl Default for Project {
     fn default() -> Self {
         Self {
-            schema: 1,
+            schema: 2,
+            studio: Default::default(),
             name: "Clover Cay".into(),
             preset: 0,
             size: 16,
@@ -108,7 +110,7 @@ pub fn table(rules: u8) -> Vec<usize> {
             if rules == 0 {
                 46
             } else {
-                ms.binary_search(&canonical(if rules == 4 { i & 85 } else { i }))
+                ms.binary_search(&canonical(if rules == 4 { i | 170 } else { i }))
                     .unwrap()
             }
         })
@@ -130,14 +132,14 @@ pub fn png(img: &RgbaImage) -> Vec<u8> {
 pub fn enc(img: &RgbaImage) -> String {
     STANDARD.encode(png(img))
 }
-fn color(rgb: i32) -> Rgba<u8> {
+pub fn color(rgb: i32) -> Rgba<u8> {
     if rgb < 0 {
         Rgba([0; 4])
     } else {
         Rgba([(rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8, 255])
     }
 }
-fn shift(mut c: Rgba<u8>, v: i32) -> Rgba<u8> {
+pub fn shift(mut c: Rgba<u8>, v: i32) -> Rgba<u8> {
     for j in 0..3 {
         c[j] = (c[j] as i32 + v).clamp(0, 255) as u8
     }
@@ -163,7 +165,7 @@ fn grade(mut c: Rgba<u8>, p: &Project) -> Rgba<u8> {
 }
 impl Project {
     pub fn validate(&self) -> Res<()> {
-        if self.schema != 1 {
+        if self.schema != 2 {
             return Err("This project requires a different Tilekin version.".into());
         }
         if self.name.trim().is_empty()
@@ -197,16 +199,16 @@ impl Project {
                 .iter()
                 .any(|x| !(0..=100).contains(x))
             || ![0, 4, 8].contains(&self.rules)
-            || !(1..=8).contains(&self.frames)
-            || !(1..=30).contains(&self.fps)
+            || !(1..=16).contains(&self.frames)
+            || !(1..=60).contains(&self.fps)
             || self.spread > 75
         {
             return Err("Check color, animation and rule settings.".into());
         }
-        Ok(())
+        self.studio.check(self.size)
     }
     pub fn read(v: Value) -> Res<Self> {
-        let p: Self = if let Some(d) = v.get("blueprint") {
+        let mut p: Self = if let Some(d) = v.get("blueprint") {
             if !d.is_object() || !d["parts"].is_array() || !d["size"].is_u64() {
                 return Err("This JSON does not contain a Tilekin Unity terrain blueprint.".into());
             }
@@ -219,6 +221,9 @@ impl Project {
                 ..Default::default()
             };
             p.size = num("size", 16).try_into().map_err(err)?;
+            if ![8, 16, 24, 32, 48, 64].contains(&p.size) {
+                return Err("Choose an 8, 16, 24, 32, 48 or 64 px design.".into());
+            }
             p.seed = num("seed", 104) as u32;
             p.preset = num("biome", 0).rem_euclid(12) as usize;
             p.view = match num("view", 0) {
@@ -227,9 +232,9 @@ impl Project {
                 _ => "terrain",
             }
             .into();
-            p.fps = num("fps", 6).clamp(1, 30) as u32;
+            p.fps = num("fps", 6).clamp(1, 60) as u32;
             p.frames = if d["animate"] == true {
-                num("frames", 4).clamp(1, 8) as u32
+                num("frames", 4).clamp(1, 16) as u32
             } else {
                 1
             };
@@ -258,6 +263,7 @@ impl Project {
                     }
                 }
             }
+            p.migrate(d)?;
             p.legacy = Some(v);
             p
         } else {
@@ -269,18 +275,20 @@ impl Project {
             }
             serde_json::from_value(v).map_err(err)?
         };
+        if p.schema == 1 {
+            if !p.source.is_empty() || p.preset == 12 {
+                p.studio.effects.insert("legacyEdge".into(), 1);
+            }
+            p.schema = 2;
+        }
         p.validate()?;
         Ok(p)
     }
     pub fn timeline(&self) -> Vec<u32> {
-        let mut t: Vec<_> = (0..self.frames).collect();
-        if self.ping {
-            t.extend((1..self.frames.saturating_sub(1)).rev())
-        }
-        t
+        self.motion()
     }
     pub fn indices(&self) -> Vec<usize> {
-        let lut = table(self.rules);
+        let lut = self.lookup();
         self.cells
             .iter()
             .enumerate()
@@ -309,8 +317,15 @@ impl Project {
                         m |= 1 << j
                     }
                 }
-                if lut[m] == 46 {
-                    46 + h % 10
+                if lut[m] == 46
+                    && (self.rules == 0
+                        || !self.studio.on("fixed")
+                            && !self.studio.on("only")
+                            && !self.studio.custom.iter().any(|r| r.matches(m as u8)))
+                {
+                    46 + self
+                        .studio
+                        .variant(x as u32, (self.h - 1 - y as usize) as u32, self.seed)
                 } else {
                     lut[m]
                 }
@@ -321,16 +336,36 @@ impl Project {
         let n = self.size;
         let ms = masks();
         let custom = self.preset == 12 || !self.source.is_empty();
-        let img = image::load_from_memory(ART[self.preset.min(11)])
-            .unwrap()
-            .into_rgba8();
+        let edge = (custom && !self.studio.on("legacyEdge"))
+            .then(|| crate::edge::Edge::new(self, &self.studio));
+        let id = if custom {
+            0
+        } else {
+            self.studio.get("catalog") as usize
+        };
+        let native_iso = id != 0 && id <= 104 && id.is_multiple_of(4);
+        let native_platform = id <= 104 && id % 4 == 3;
+        let img = if id != 0 {
+            crate::catalog::atlas(id)
+        } else {
+            image::load_from_memory(ART[self.preset.min(11)])
+                .unwrap()
+                .into_rgba8()
+        };
         let mut out = RgbaImage::new(8 * n, 8 * n * self.frames);
-        for f in 0..self.frames {
+        for slot in 0..self.frames {
+            let f = self
+                .studio
+                .order
+                .get(slot as usize)
+                .copied()
+                .unwrap_or(slot as i32)
+                .max(0) as u32;
             for k in 0..64u32 {
                 let mask = *ms.get(k as usize).unwrap_or(&255);
                 for yy in 0..n {
                     for xx in 0..n {
-                        let (x, y) = if self.view == "iso" {
+                        let (x, y) = if self.view == "iso" && !native_iso {
                             let a = xx as i32 + yy as i32 - n as i32 / 2;
                             let b = yy as i32 - xx as i32 + n as i32 / 2;
                             if a < 0 || b < 0 || a >= n as i32 || b >= n as i32 {
@@ -397,13 +432,18 @@ impl Project {
                                     d = d.min(*a)
                                 }
                             }
-                            if self.view == "platform" && (mask & 1 != 0 || y > n / 4) {
+                            if self.view == "platform"
+                                && !native_platform
+                                && (mask & 1 != 0 || y > n / 4)
+                            {
                                 c = shift(color(self.ground), -40 + (rnd % 24) as i32);
                                 if mask & 1 == 0 && y == n / 4 + 1 {
                                     c = shift(c, -36)
                                 }
                             }
-                            if custom && d == 0 {
+                            if let Some(ed) = &edge {
+                                c = ed.shade(c, bg, [x, y, f], mask)
+                            } else if custom && d == 0 {
                                 c = shift(c, -65)
                             } else if custom && d == 1 {
                                 c = shift(c, 25)
@@ -433,15 +473,16 @@ impl Project {
                                 c = shift(c, 38)
                             }
                         }
-                        out.put_pixel(k % 8 * n + xx, (f * 8 + k / 8) * n + yy, grade(c, self))
+                        out.put_pixel(k % 8 * n + xx, (slot * 8 + k / 8) * n + yy, grade(c, self))
                     }
                 }
             }
         }
+        self.finish(&mut out);
         out
     }
     pub fn preview(&self) -> Value {
-        json!({"image":enc(&self.atlas()),"ids":self.indices(),"timeline":self.timeline(),"lookup":table(self.rules)})
+        json!({"timing":self.timing(),"image":enc(&self.atlas()),"ids":self.indices(),"timeline":self.timeline(),"lookup":self.lookup(),"coverage":self.coverage(),"hollow":crate::studio::hollow_slots()})
     }
 }
 #[cfg(test)]

@@ -77,7 +77,7 @@ pub fn proposal(mut p: Project, text: &str, online: bool) -> Res<Project> {
             .spawn()
             .map_err(|_| "Install the Codex CLI and sign in before using Codex.".to_string())?;
         let sets = &serde_json::from_str::<Value>(LIB).unwrap()["sets"];
-        writeln!(cmd.stdin.take().unwrap(),"Return a Tilekin settings proposal. Preserve unrequested values. preset is a zero-based index of {sets}, or 12 for custom. view terrain/platform/iso. hue -180..180, brightness/saturation/contrast -100..100, grain/outline/rim/shadow 0..100, fps 1..30, frames 1..8, spread 0..75, seed 0..99999999, rules 0/4/8. Current {state}. Request {text}").map_err(err)?;
+        writeln!(cmd.stdin.take().unwrap(),"Return a Tilekin settings proposal. Preserve unrequested values. preset is a zero-based index of {sets}, or 12 for custom. view terrain/platform/iso. hue -180..180, brightness/saturation/contrast -100..100, grain/outline/rim/shadow 0..100, fps 1..60, frames 1..16, spread 0..75, seed 0..99999999, rules 0/4/8. Current {state}. Request {text}").map_err(err)?;
         match cmd
             .wait_timeout(std::time::Duration::from_secs(120))
             .map_err(err)?
@@ -103,6 +103,7 @@ pub fn proposal(mut p: Project, text: &str, online: bool) -> Res<Project> {
             base[k] = edits[k].clone()
         }
         if edits["preset"] != p.preset {
+            base["studio"]["effects"]["catalog"] = json!(0);
             base["source"] = json!([])
         }
         return Project::read(base);
@@ -124,6 +125,7 @@ pub fn proposal(mut p: Project, text: &str, online: bool) -> Res<Project> {
     ];
     for (i, tags) in names.iter().enumerate() {
         if tags.split('|').any(|k| q.contains(k)) {
+            p.studio.effects.remove("catalog");
             p.preset = i;
             p.source.clear();
             break;
@@ -160,6 +162,32 @@ pub fn proposal(mut p: Project, text: &str, online: bool) -> Res<Project> {
     if q.contains("random") {
         p.random = true;
         p.spread = 15
+    }
+    for (cue, key, value) in [
+        ("winter", "snow", 90),
+        ("autumn", "warmth", 24),
+        ("rain", "rain", 48),
+        ("fireflies", "sparks", 40),
+        ("brick", "bricks", 1),
+        ("ladder", "ladder", 1),
+        ("slope", "slope", 50),
+        ("moss", "moss", 45),
+        ("weathered", "cracks", 28),
+        ("foam", "join", 2),
+    ] {
+        if q.contains(cue) {
+            p.studio.effects.insert(key.into(), value);
+        }
+    }
+    if q.contains("foam") {
+        p.studio.effects.insert("border".into(), 3);
+        p.studio.effects.insert("mix".into(), 70);
+    }
+    if q.contains("vivid") {
+        p.saturation = 35
+    }
+    if q.contains("ping-pong") {
+        p.ping = true
     }
     if q.contains("slow") {
         p.fps = 3
@@ -200,14 +228,60 @@ pub fn operation(name: &str, args: Value) -> Res<Value> {
     };
     match name {
         "catalog" => Ok(
-            json!({"library":serde_json::from_str::<Value>(LIB).unwrap(),"targets":TARGETS,"project":p}),
+            json!({"library":serde_json::from_str::<Value>(LIB).unwrap(),"targets":TARGETS,"collection":crate::catalog::catalog(),"project":p}),
         ),
         "propose" => Ok(json!(proposal(
             p,
             args["prompt"].as_str().unwrap_or(""),
             false
         )?)),
+        "junction" => Ok(json!(enc(&p
+            .studio
+            .junction
+            .render(p.size, args["frame"].as_u64().unwrap_or(0) as u32)))),
         "preview" => Ok(p.preview()),
+        "inspect" => Ok(p.inspect()),
+        "palette" => {
+            let mut counts = std::collections::BTreeMap::new();
+            for c in p.atlas().pixels() {
+                let k = crate::studio::rgb(*c);
+                if k >= 0 {
+                    *counts.entry(k).or_insert(0usize) += 1
+                }
+            }
+            let mut inks: Vec<_> = counts.into_iter().collect();
+            inks.sort_by_key(|&(k, n)| (std::cmp::Reverse(n), k));
+            Ok(json!(inks
+                .into_iter()
+                .take(6)
+                .map(|(k, _)| k)
+                .collect::<Vec<_>>()))
+        }
+        "variants" => Ok(json!((0..3)
+            .map(|i| Project {
+                seed: hash(i, 3, p.seed),
+                ..p.clone()
+            })
+            .collect::<Vec<_>>())),
+        "rules" => {
+            Ok(json!({"coverage":p.coverage(),"lookup":p.lookup(),"custom":p.studio.custom}))
+        }
+        "describe" => Ok(
+            json!({"name":p.name,"layers":p.studio.layers,"rules":p.rules,"view":p.view,"size":p.size,"frames":p.frames,"timeline":p.timeline(),"targets":TARGETS}),
+        ),
+        "patch" => {
+            let mut value = json!(p);
+            let edits = args["edits"]
+                .as_object()
+                .ok_or("Pass a JSON object in edits")?;
+            for (k, v) in edits {
+                if matches!(k.as_str(), "schema" | "legacy") || value.get(k).is_none() {
+                    return Err("Unsupported project field".into());
+                }
+                value[k] = v.clone()
+            }
+            Ok(json!(Project::read(value)?))
+        }
         "validate" => Ok(
             json!({"valid":true,"frames":p.timeline(),"cells":p.cells.len(),"tiles":64*p.frames}),
         ),
@@ -226,12 +300,27 @@ fn rpc(v: Value) -> Option<Value> {
             json!({"protocolVersion":"2025-06-18","capabilities":{"tools":{}},"serverInfo":{"name":"tilekin-studio","version":env!("CARGO_PKG_VERSION")}}),
         ),
         "ping" => ok(json!({})),
-        "tools/list" => ok(
-            json!({"tools":(["catalog","propose","validate","preview"]).map(|name|json!({"name":name,"description":match name{"catalog"=>"Get presets and default document","propose"=>"Return a new document from an offline terrain prompt","preview"=>"Render a PNG atlas",_=>"Validate a Tilekin document"},"inputSchema":{"type":"object","properties":{"project":{"type":"object"},"prompt":{"type":"string"}}}}))}),
-        ),
+        "tools/list" => {
+            let mut names = vec![
+                "catalog", "propose", "validate", "preview", "inspect", "palette", "variants",
+                "rules", "describe", "patch",
+            ];
+            if env::var_os("TILEKIN_PORT").is_some() {
+                names.extend(["list", "create", "request_export", "status"])
+            }
+            ok(
+                json!({"tools":names.into_iter().map(|name|json!({"name":name,"description":match name{
+        "catalog"=>"Get presets and default document","propose"=>"Propose offline changes with prompt. In a live session this creates a new copy.","preview"=>"Render a PNG atlas","inspect"=>"Check seams and animation","palette"=>"Extract six dominant inks","variants"=>"Create three seeded alternatives","rules"=>"Check 256 neighbor masks","describe"=>"Inspect layers and timing","patch"=>"Apply fields from edits to a copy","list"=>"List shared copies and tickets","create"=>"Share a new candidate in the editor","request_export"=>"Ask for a human-approved export of copy id to target","status"=>"Read export ticket status",_=>"Validate a Tilekin document"},"inputSchema":{"type":"object","properties":{"project":{"type":"object"},"prompt":{"type":"string"},"edits":{"type":"object"},"id":{"type":"integer"},"target":{"type":"string"},"ticket":{"type":"integer"}}}})).collect::<Vec<_>>()}),
+            )
+        }
         "tools/call" => {
             let name = v["params"]["name"].as_str().unwrap_or("");
-            match operation(name, v["params"]["arguments"].clone()) {
+            let a = v["params"]["arguments"].clone();
+            match if env::var_os("TILEKIN_PORT").is_some() {
+                crate::connect::proxy(name, a)
+            } else {
+                operation(name, a)
+            } {
                 Ok(val) if name == "preview" => ok(
                     json!({"content":[{"type":"image","mimeType":"image/png","data":val["image"]}]}),
                 ),
@@ -244,12 +333,33 @@ fn rpc(v: Value) -> Option<Value> {
 }
 fn serve() -> Res<()> {
     let server = tiny_http::Server::http("127.0.0.1:0").map_err(err)?;
-    let host = server.server_addr().to_string();
+    let key = token()?;
+    eprintln!("http://{}\nBearer {key}", server.server_addr());
+    listen(server, key, None)
+}
+pub fn token() -> Res<String> {
     let mut bytes = [0u8; 32];
     getrandom::fill(&mut bytes).map_err(err)?;
-    let key = bytes.iter().map(|x| format!("{x:02x}")).collect::<String>();
-    eprintln!("http://{host}\nBearer {key}");
-    for mut req in server.incoming_requests() {
+    Ok(bytes.iter().map(|x| format!("{x:02x}")).collect())
+}
+pub fn listen(
+    server: tiny_http::Server,
+    key: String,
+    session: Option<crate::connect::Live>,
+) -> Res<()> {
+    let host = server.server_addr().to_string();
+    loop {
+        if let Some(s) = &session {
+            if !s.lock().map_err(err)?.active {
+                return Ok(());
+            }
+        }
+        let Some(mut req) = server
+            .recv_timeout(std::time::Duration::from_millis(300))
+            .map_err(err)?
+        else {
+            continue;
+        };
         let header = |k: &str| {
             req.headers()
                 .iter()
@@ -274,21 +384,26 @@ fn serve() -> Res<()> {
                 .read_to_end(&mut b)
                 .map_err(err)
                 .and_then(|_| serde_json::from_slice(&b).map_err(err))
-                .and_then(|a| operation(&op, a))
-            {
+                .and_then(|a| {
+                    if let Some(s) = &session {
+                        crate::connect::remote(s, &op, a)
+                    } else {
+                        operation(&op, a)
+                    }
+                }) {
                 Ok(v) => (200, v),
                 Err(e) => (400, json!({"error":e})),
             }
         };
         let _ = req.respond(
             tiny_http::Response::from_string(val.to_string())
+                .with_chunked_threshold(usize::MAX)
                 .with_status_code(status)
                 .with_header(
                     tiny_http::Header::from_bytes("Content-Type", "application/json").unwrap(),
                 ),
         );
     }
-    Ok(())
 }
 pub fn cli(args: &[String]) -> Res<()> {
     match args[1].as_str() {

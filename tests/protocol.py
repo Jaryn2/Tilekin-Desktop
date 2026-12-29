@@ -9,7 +9,7 @@ def rpc(i,method,**params):
  return r
 try:
  assert rpc(1,'initialize')['result']['serverInfo']['name']=='tilekin-studio'
- assert len(rpc(2,'tools/list')['result']['tools'])==4
+ assert len(rpc(2,'tools/list')['result']['tools'])==10
  def call(name,**args):return rpc(3,'tools/call',name=name,arguments=args)['result']
  assert json.loads(call('catalog')['content'][0]['text'])['project']['size']==16
  project=json.loads(call('propose',prompt='dark snow, 5 frames at 9 fps')['content'][0]['text'])

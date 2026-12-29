@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 export type Project = {
   schema: number;
+  studio: import("./studio").Studio;
   name: string;
   preset: number;
   size: number;
@@ -30,10 +31,13 @@ export type Project = {
   legacy: unknown;
 };
 export type Preview = {
+  timing: { offsets: number[]; pauses: number[]; speeds: number[] };
   image: string;
   ids: number[];
   timeline: number[];
   lookup: number[];
+  hollow: number[];
+  coverage: { overlap: number[]; gaps: number[]; hits: number[] };
 };
 export type Version = { id: number; label: string };
 export const api = <T = unknown>(op: string, args: object = {}) =>
@@ -162,5 +166,113 @@ export const lessons = [
     "Classic",
     "export",
     "Choose Unity in Export. In Unity select Terrain.json and choose Assets → Tilekin Desktop → Build palette.",
+  ],
+  [
+    "Blend layers",
+    "Workshop",
+    "studio-Materials",
+    "Add a texture, change its blend mode and move it above the surface.",
+  ],
+  [
+    "Shape ledges",
+    "Workshop",
+    "studio-Shape",
+    "Choose Platformer, then change the rise and thickness.",
+  ],
+  [
+    "Add texture",
+    "Workshop",
+    "studio-Details",
+    "Raise Highlights and Detail depth to scatter speckles.",
+  ],
+  [
+    "Limit colors",
+    "Workshop",
+    "studio-Color",
+    "Set Channel levels to four or extract a palette.",
+  ],
+  [
+    "Weight fills",
+    "Workshop",
+    "studio-Variations",
+    "Raise one weight and compare a filled map.",
+  ],
+  [
+    "Paint transitions",
+    "Workshop",
+    "studio-Transitions",
+    "Choose a border, then adjust width and strength.",
+  ],
+  [
+    "Edit the loop",
+    "Workshop",
+    "studio-Animation",
+    "Select a frame, set its hold and move it earlier in the loop.",
+  ],
+  [
+    "Weather",
+    "Workshop",
+    "studio-Environment",
+    "Increase Snow or Rain. Use several frames for movement.",
+  ],
+  [
+    "Edit one piece",
+    "Workshop",
+    "studio-Pixels",
+    "Choose an atlas cell, draw and lock it to protect that tile.",
+  ],
+  [
+    "Test collisions",
+    "Workshop",
+    "studio-Physics",
+    "Choose a collider and adjust movement before opening Playtest.",
+  ],
+  [
+    "Hollow sheet",
+    "Workshop",
+    "studio-Export",
+    "Switch to Hollow and save a PNG. The compact engine IDs stay intact.",
+  ],
+  [
+    "Keep a style",
+    "Workshop",
+    "studio-Library",
+    "Save a style to reuse its colors and materials on another map.",
+  ],
+  [
+    "Rule priorities",
+    "Workshop",
+    "studio-Rules",
+    "Add a rule, cycle neighbor requirements and inspect conflicts.",
+  ],
+  [
+    "Browse a biome",
+    "Workshop",
+    "studio-Collection",
+    "Pick a biome. Use Presets for a complete terrain or Kit for matching sets.",
+  ],
+  [
+    "Mix two surfaces",
+    "Workshop",
+    "studio-Junctions",
+    "Capture your fill, then add a second surface. Pick Foam and paint the grid.",
+  ],
+  [
+    "Share a look",
+    "Workshop",
+    "studio-Styles",
+    "Pick a style, edit its patterns and choose Export style to reuse it.",
+  ],
+  [
+    "Run a playtest",
+    "Workshop",
+    "studio-Playtest",
+    "Restart, then use arrow keys to move. Platform maps use Space to jump.",
+  ],
+  [
+    "Check seams",
+    "Workshop",
+    "studio-Quality",
+    "Review fill seams on frame one and try the repair toggle.",
   ],
 ];

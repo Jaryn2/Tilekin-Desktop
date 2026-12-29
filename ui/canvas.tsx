@@ -1,3 +1,4 @@
+import { flood } from "./studio";
 import React, { useRef, useState, useEffect } from "react";
 import { type Project, type Preview, color, api } from "./model";
 import {
@@ -10,15 +11,6 @@ import {
   Redo2,
 } from "lucide-react";
 type Update = (a: Partial<Project>, merge?: string) => void;
-function hash(x: number, y: number, s: number) {
-  let h =
-    Math.imul(x, 0x9e3779b1) ^
-    Math.imul(y, 0x85ebca77) ^
-    Math.imul(s, 0xc2b2ae3d);
-  h = Math.imul(h ^ (h >>> 16), 0x7feb352d);
-  h = Math.imul(h ^ (h >>> 15), 0x846ca68b);
-  return (h ^ (h >>> 16)) & 0x7fffffff;
-}
 function stroke(
   w: number,
   h: number,
@@ -228,6 +220,7 @@ export function Source({
       >
         Use terrain again
       </button>
+      <Borders p={p} change={change} />
     </div>
   );
 }
@@ -265,12 +258,35 @@ export function Stage({
     } | null>(null);
   const ref = useRef<HTMLCanvasElement>(null),
     strip = useRef<HTMLDivElement>(null);
+  const [shape, choose] = useState("Brush");
+  const start = useRef({ id: "", first: 0, cells: [] as boolean[] });
   const edit = stroke(
     p.w,
     p.h,
     (ids, id) => {
-      const a = p.cells.slice();
-      ids.forEach((i) => (a[i] = paint));
+      if (start.current.id !== id)
+        start.current = { id, first: ids[0], cells: p.cells };
+      const a = (shape === "Brush" ? p.cells : start.current.cells).slice();
+      if (shape === "Fill") flood(a, ids[0], p.w, paint);
+      else if (shape === "Brush") ids.forEach((i) => (a[i] = paint));
+      else {
+        const at = start.current.first,
+          end = ids[0],
+          x = at % p.w,
+          y = Math.floor(at / p.w),
+          dx = (end % p.w) - x,
+          dy = Math.floor(end / p.w) - y;
+        const n = Math.max(1, Math.abs(dx), Math.abs(dy));
+        if (shape === "Line") {
+          for (let j = 0; j <= n; j++)
+            a[
+              Math.round(x + (dx * j) / n) + p.w * Math.round(y + (dy * j) / n)
+            ] = paint;
+        } else
+          for (let j = 0; j <= Math.abs(dy); j++)
+            for (let i = 0; i <= Math.abs(dx); i++)
+              a[x + Math.sign(dx) * i + (y + Math.sign(dy) * j) * p.w] = paint;
+      }
       change({ cells: a }, id);
     },
     !compare && !sheet,
@@ -367,16 +383,13 @@ export function Stage({
         for (let j = 0; j < w * h; j++) {
           const x = j % w,
             y = Math.floor(j / w),
-            k = sheet ? j : data.ids[j],
-            v = hash(x, h - 1 - y, r.seed);
+            k = sheet ? j : data.ids[j];
           let f = active;
           if (!sheet && playing) {
-            const t =
-              time * (1 + ((((v >>> 8) % 201) - 100) * r.spread) / 10000);
-            f =
-              seq[
-                (Math.floor(t) + (r.random ? v % seq.length : 0)) % seq.length
-              ];
+            const { speeds, offsets, pauses } = data.timing;
+            const pos =
+              Math.floor((time * speeds[j]) / r.fps) % (seq.length + pauses[j]);
+            f = seq[(Math.min(seq.length - 1, pos) + offsets[j]) % seq.length];
           }
           const left = iso ? ((h - 1 + x - y) * scale) / 2 : x * scale,
             top = iso ? ((x + y) * scale) / 2 : y * scale;
@@ -505,6 +518,22 @@ export function Stage({
         </span>
       </div>
       <div className="timeline">
+        <div className="chips mapTools" aria-label="Map tools">
+          {["Brush", "Line", "Rectangle", "Fill"].map((k) => (
+            <button
+              key={k}
+              disabled={compare}
+              aria-label={"Map " + k}
+              aria-pressed={shape === k && !sheet}
+              onClick={() => {
+                choose(k);
+                setSheet(false);
+              }}
+            >
+              {k}
+            </button>
+          ))}
+        </div>
         <div className="bar">
           <div className="line">
             <button
@@ -523,7 +552,7 @@ export function Stage({
               value={p.fps}
               onChange={(e) => change({ fps: +e.target.value })}
             >
-              {Array.from({ length: 30 }, (_, i) => (
+              {Array.from({ length: 60 }, (_, i) => (
                 <option key={i} value={i + 1}>
                   {i + 1} fps
                 </option>
@@ -548,5 +577,100 @@ export function Stage({
         </div>
       </div>
     </section>
+  );
+}
+
+function Borders({ p, change }: { p: Project; change: Update }) {
+  const s = p.studio,
+    e = s.effects;
+  const set = (k: string, v: number) =>
+    change({ studio: { ...s, effects: { ...e, [k]: v } } }, k);
+  return (
+    <div className="group">
+      <h2>Generated edges</h2>
+      <p>
+        Draw or import one tile to preview corners. Use Atlas to see every
+        shape.
+      </p>
+      {!!e.legacyEdge && (
+        <button onClick={() => set("legacyEdge", 0)}>
+          Use new edge controls
+        </button>
+      )}
+      <fieldset disabled={!!e.legacyEdge}>
+        <label>
+          Edge treatment
+          <select
+            value={e.edgeStyle ?? 0}
+            onChange={(ev) => set("edgeStyle", +ev.target.value)}
+          >
+            {["Soft", "Cut stone", "Tufted", "Foam", "Ink", "Unshaded"].map(
+              (v, i) => (
+                <option key={v} value={i}>
+                  {v}
+                </option>
+              ),
+            )}
+          </select>
+        </label>
+        {[
+          "outer",
+          "inner",
+          "edgeWidth",
+          "inset",
+          "relief",
+          "fringe",
+          "angle",
+          "roadWidth",
+        ].map((k, i) => {
+          const v = e[k] ?? [4, 2, 2, 1, 70, 22, 225, 55][i];
+          return i === 7 && !e.road ? null : (
+            <label key={k} className="range">
+              {
+                [
+                  "Outer radius",
+                  "Inner radius",
+                  "Thickness",
+                  "Inset",
+                  "Relief",
+                  "Fringe",
+                  "Light angle",
+                  "Road width",
+                ][i]
+              }{" "}
+              · {v}
+              <input
+                type="range"
+                min={i === 7 ? 1 : 0}
+                max={i < 4 ? p.size / 2 : i === 6 ? 360 : 100}
+                value={v}
+                onChange={(ev) => set(k, +ev.target.value)}
+              />
+            </label>
+          );
+        })}
+        {["dark", "bright"].map((k, i) => (
+          <label className="bar" key={k}>
+            {i ? "Light" : "Shade"}
+            <input
+              type="color"
+              value={color(e[k] ?? (i ? 0xffefbc : 0x172333))}
+              onChange={(ev) => set(k, parseInt(ev.target.value.slice(1), 16))}
+            />
+          </label>
+        ))}
+        <div className="chips">
+          <button aria-pressed={!!e.road} onClick={() => set("road", +!e.road)}>
+            Road mode
+          </button>
+          <button
+            aria-pressed={!!e.exactColors}
+            onClick={() => set("exactColors", +!e.exactColors)}
+          >
+            Match source inks
+          </button>
+        </div>
+      </fieldset>
+    </div>
   );
 }
