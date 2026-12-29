@@ -38,6 +38,11 @@ case "$1" in
     desktop=$(grep -il '^Name=Tilekin Studio$' /usr/share/applications/*.desktop | head -1)
     cat "$desktop"
     desktop-file-validate "$desktop"
+    test -x /usr/bin/tilekin-weave
+    export PYTHONDONTWRITEBYTECODE=1
+    python3 tests/samples.py "$exe"
+    python3 tests/roundtrip.py "$exe"
+    python3 tests/settings.py "$exe"
     python3 tests/files.py "$exe"
     timeout 90 python3 tests/protocol.py "$exe"
     export GDK_BACKEND=x11 LIBGL_ALWAYS_SOFTWARE=1

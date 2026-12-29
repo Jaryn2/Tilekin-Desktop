@@ -33,6 +33,11 @@ try {
       if (!$app.WaitForExit(5000)) { $app.Kill() }
     }
   }
+  if (!(Test-Path (Join-Path $dir 'tilekin-weave.exe'))) { throw 'Advanced renderer missing.' }
+  foreach ($probe in 'samples', 'roundtrip', 'settings') {
+    python -X utf8 "tests/$probe.py" "$exe"
+    if ($LASTEXITCODE) { throw "Installed application failed $probe." }
+  }
   python -X utf8 tests/files.py "$exe"
   if ($LASTEXITCODE) { throw 'File tests failed.' }
   python -X utf8 tests/protocol.py "$exe"
