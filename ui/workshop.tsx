@@ -1,3 +1,4 @@
+import { Evidence } from "./evidence";
 import { Navigator, pages } from "./work";
 import features from "./features.json";
 import { Collection } from "./collection";
@@ -55,6 +56,13 @@ export function Workshop({
   basics: React.ReactNode;
   open: (name: string) => void;
 }) {
+  const [cursor, point] = useState(0),
+    [active, hover] = useState(""),
+    [pin, hold] = useState("");
+  useEffect(() => {
+    hold("");
+    hover("");
+  }, [page]);
   const [search, query] = useState(""),
     [stars, favorite] = usePref<string[]>("favorites", []),
     [recent, record] = usePref<string[]>("recent", []);
@@ -85,6 +93,7 @@ export function Workshop({
     set({ effects: { ...e, ...d } }, group);
   const select = (k: string) => {
     query("");
+    point(0);
     go(k);
     record([k, ...recent.filter((v) => v !== k)].slice(0, 4));
   };
@@ -98,7 +107,25 @@ export function Workshop({
         a.map((label) => [label, k === "Variations" ? "Batch variations" : k]),
       ),
     )
-    .filter(([label]) => label.toLowerCase().includes(search.toLowerCase()));
+    .filter(([label]) =>
+      (
+        label +
+        " " +
+        ((
+          {
+            "Rise %": "slope ramp",
+            Ripples: "water",
+            Friction: "ice grip",
+            "Ledge thickness": "platform size",
+            "Border width": "transitions",
+            "Particle density": "atmosphere",
+            Highlights: "dots",
+          } as Record<string, string>
+        )[label] ?? "")
+      )
+        .toLowerCase()
+        .includes(search.trim().toLowerCase()),
+    );
   const picker = (key: string, label: string, options: string[]) => (
     <label>
       {label}
@@ -173,21 +200,40 @@ export function Workshop({
               type="search"
               placeholder="Find a setting"
               value={search}
-              onChange={(ev) => query(ev.target.value)}
+              onChange={(ev) => {
+                point(0);
+                query(ev.target.value);
+              }}
               onKeyDown={(ev) => {
                 if (ev.key === "Escape") query("");
-                if (ev.key === "Enter" && items[0]) {
-                  select(items[0][1]);
-                  focus(items[0][0]);
+                if (
+                  search &&
+                  items.length &&
+                  ["ArrowUp", "ArrowDown"].includes(ev.key)
+                ) {
+                  ev.preventDefault();
+                  const next =
+                    (cursor + (ev.key === "ArrowUp" ? -1 : 1) + items.length) %
+                    items.length;
+                  point(next);
+                  document
+                    .getElementById("result" + next)
+                    ?.scrollIntoView({ block: "nearest" });
+                }
+                if (ev.key === "Enter" && items[cursor]) {
+                  select(items[cursor][1]);
+                  focus(items[cursor][0]);
                 }
               }}
             />
           </div>
           {search && (
             <div className="results">
-              {items.map(([label, key]) => (
+              {items.map(([label, key], i) => (
                 <button
-                  key={label + key}
+                  key={label + key + i}
+                  data-current={i === cursor}
+                  id={"result" + i}
                   onClick={() => {
                     select(key);
                     focus(label);
@@ -302,6 +348,62 @@ export function Workshop({
         )}
         {page === "Shape" && (
           <>
+            <label className="toggle">
+              <input
+                type="checkbox"
+                checked={!e.disableShape}
+                onChange={(ev) => fx({ disableShape: +!ev.target.checked })}
+              />
+              Apply ledge settings
+            </label>
+            <p>
+              Choose a profile to set the ledge, walls and cracks. Undo restores
+              your previous shape.
+            </p>
+            <div className="chips">
+              {["Clean", "Natural", "Rocky", "Ruined", "Overgrown"].map(
+                (name, i) => (
+                  <button
+                    key={name}
+                    onClick={() => {
+                      const roots = [0, 3, 0, 0, 5][i],
+                        vines = [0, 1, 0, 2, 7][i],
+                        rock = i === 2;
+                      change({
+                        view: "platform",
+                        studio: {
+                          ...s,
+                          effects: {
+                            ...e,
+                            disableShape: 0,
+                            roots,
+                            vines,
+                            bricks: 0,
+                            round: 0,
+                            floating: 0,
+                            overhang: [0, 3, 0, 1, 5][i],
+                            ends: [0, 1, 2, 2, 1][i],
+                            underside: i ? 2 : 0,
+                            wallWidth: rock ? 3 : 1,
+                            thickness: Math.max(
+                              1,
+                              p.size - Math.max(roots, vines),
+                            ),
+                            ladder: 0,
+                            slope: 0,
+                            cracks: i === 3 ? 90 : 0,
+                            left: rock ? 0xb5b3b3 : 0x966249,
+                            right: rock ? 0x464257 : 0x4c3340,
+                          },
+                        },
+                      });
+                    }}
+                  >
+                    {name}
+                  </button>
+                ),
+              )}
+            </div>
             {picker("ends", "Ledge finish", ["Even", "Rounded", "Broken"])}
             {e.wallWidth > 0 && (
               <>
@@ -408,7 +510,18 @@ export function Workshop({
             ))}
           </div>
         )}
+        {settings[page] && <Evidence {...{ page, active, pin, hold }} />}
         {(settings[page] || []).map(([key, label, lo, hi, hint]) => {
+          const tune = (value: number, group = "") => {
+            const next: Record<string, number> = { [key]: value };
+            if (value && key === "border" && !e.mix) next.mix = 65;
+            if (value && key === "mix" && !e.border) next.border = 3;
+            if (value && key === "rungGap") next.ladder = 1;
+            if (value && key === "tolerance") next.replace = 1;
+            if (value && key === "density" && !e.ambient) next.ambient = 1;
+            if (value && key === "damageStages") next.destructible = 1;
+            fx(next, group);
+          };
           const def =
             (
               {
@@ -419,14 +532,19 @@ export function Workshop({
               } as Record<string, number>
             )[key] ?? Math.max(0, lo);
           return (
-            <label key={key} className="range">
+            <label
+              key={key}
+              className="range"
+              onPointerMove={() => hover(key)}
+              onFocus={() => hover(key)}
+            >
               {hi === 1 ? (
                 <span className="toggle">
                   <input
                     id={label}
                     type="checkbox"
                     checked={!!e[key]}
-                    onChange={(ev) => fx({ [key]: +ev.target.checked })}
+                    onChange={(ev) => tune(+ev.target.checked)}
                   />
                   {label}
                 </span>
@@ -442,7 +560,7 @@ export function Workshop({
                     min={lo}
                     max={hi}
                     value={e[key] ?? def}
-                    onChange={(ev) => fx({ [key]: +ev.target.value }, key)}
+                    onChange={(ev) => tune(+ev.target.value, key)}
                   />
                 </>
               )}
@@ -462,7 +580,13 @@ export function Workshop({
                       !(
                         (
                           {
-                            Shape: ["ends", "rail", "left", "right"],
+                            Shape: [
+                              "disableShape",
+                              "ends",
+                              "rail",
+                              "left",
+                              "right",
+                            ],
                             Environment: ["ambient", "ambientColor", "glowInk"],
                             Transitions: ["tint", "join"],
                             Color: ["from", "to"],

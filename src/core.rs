@@ -276,6 +276,32 @@ impl Project {
                 p.source.clear();
                 p.brightness = num("brightness", 0).clamp(-100, 100) as i32;
             }
+            if v["desktop"]["version"] == 1 && !p.studio.work.advanced.is_null() {
+                let d = &v["desktop"];
+                p.studio.layers = serde_json::from_value(d["layers"].clone()).map_err(err)?;
+                p.studio.work.keys = serde_json::from_value(d["keys"].clone()).map_err(err)?;
+                p.studio.work.values = serde_json::from_value(d["values"].clone()).map_err(err)?;
+                p.studio.effects = serde_json::from_value(d["effects"].clone()).map_err(err)?;
+                p.studio.order = serde_json::from_value(d["order"].clone()).map_err(err)?;
+                p.studio.weights = serde_json::from_value(d["weights"].clone()).map_err(err)?;
+                if let Some(canvas) = d.get("canvas") {
+                    p.w = serde_json::from_value(canvas["w"].clone()).map_err(err)?;
+                    p.h = serde_json::from_value(canvas["h"].clone()).map_err(err)?;
+                    p.cells = serde_json::from_value(canvas["cells"].clone()).map_err(err)?;
+                    p.studio.work.terrain =
+                        serde_json::from_value(canvas["terrain"].clone()).map_err(err)?;
+                    p.studio.locked = serde_json::from_value(d["locks"].clone()).map_err(err)?;
+                    p.studio.holds = serde_json::from_value(d["holds"].clone()).map_err(err)?;
+                    p.studio.shapes = serde_json::from_value(d["shapes"].clone()).map_err(err)?;
+                }
+                if d["origin"].is_string() {
+                    p.studio.work.advanced["origin"] = d["origin"].clone()
+                }
+                p.grain = serde_json::from_value(d["grain"].clone()).map_err(err)?;
+                p.rim = serde_json::from_value(d["rim"].clone()).map_err(err)?;
+                p.shadow = serde_json::from_value(d["shadow"].clone()).map_err(err)?;
+                p.outline = serde_json::from_value(d["outline"].clone()).map_err(err)?;
+            }
             p.legacy = Some(v);
             p
         } else {

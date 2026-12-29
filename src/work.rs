@@ -11,6 +11,8 @@ use std::collections::BTreeMap;
 #[serde(default, deny_unknown_fields)]
 pub struct Work {
     pub advanced: Value,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub stamp: Vec<i32>,
     pub values: BTreeMap<String, i32>,
     pub meta: BTreeMap<String, String>,
     pub keys: BTreeMap<u32, [i32; 4]>,
@@ -61,7 +63,7 @@ impl Work {
                             .iter()
                             .any(|&k| p[k].is_object() && !p[k]["pixels"].is_array())
                 })
-                || a["library"].as_array().is_some_and(|x| x.len() > 256)
+                || a["library"].as_array().is_some_and(|x| x.len() > 1024)
             {
                 return Err("Invalid Advanced layer stack or component library.".into());
             }
@@ -89,6 +91,7 @@ impl Work {
                     .iter()
                     .any(|v| v.unsigned_abs() > 360)
             })
+            || !self.stamp.is_empty() && invalid(&self.stamp)
             || !self.mask.is_empty() && invalid(&self.mask)
             || self.sequence.len() > 16
             || self.sequence.iter().any(invalid)
@@ -585,7 +588,39 @@ pub fn blueprint(p: &Project) -> Value {
     for k in ["reverse", "continuous", "replace", "repair"] {
         t[k] = json!(s.on(k))
     }
+    t["weather"]["spread"] = json!(w.flag("spreadGrowth"));
+    t["weather"]["buildup"] = json!(w.num("buildup", 0, 0, 100));
+    t["weather"]["windSpeed"] = json!(w.num("windSpeed", 100, 0, 500) as f32 / 100.);
+    for k in ["propTop", "propFlip", "split", "lighting", "manifest"] {
+        t[k] = json!(w.flag(k));
+    }
+    t["threshold"] = json!(w.num("cutoff", 180, 0, 255));
+    t["chance"] = json!(get("active", 100).clamp(0, 100));
+    t["platform"]["autoCollider"] = json!(w.flag("trace"));
+    for (name, key, default) in [
+        ("hue", "patchHue", 0),
+        ("saturation", "patchSat", 0),
+        ("brightness", "patchLight", 0),
+        ("spacing", "spacing", 2),
+        ("chance", "chance", 20),
+        ("span", "propSize", 2),
+    ] {
+        t["variants"][name] = json!(w.v(key, default))
+    }
+    t["variants"]["stamp"] = bitmap(&w.stamp);
     crate::advanced::overlay(p, b);
+    if s.on("disableShape") {
+        b["tools"]["platform"]["enabled"] = json!(false)
+    }
+    // A sibling extension keeps Desktop-only tracks and composited layers through
+    // JSON round trips without mixing them into the Unity drawing instructions.
+    if !w.advanced.is_null() {
+        v["desktop"] = json!({"version":1,"layers":s.layers,"keys":w.keys,"values":w.values,"effects":s.effects,
+        "grain":p.grain,"rim":p.rim,"outline":p.outline,"shadow":p.shadow,
+        "order":s.order,"weights":s.weights,"origin":w.advanced["origin"],
+        "canvas":{"w":p.w,"h":p.h,"cells":p.cells,"terrain":w.terrain},
+        "locks":s.locked,"shapes":s.shapes,"holds":s.holds});
+    }
     if !v["map"].is_object() {
         v["map"] = json!({})
     }

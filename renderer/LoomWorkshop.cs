@@ -16,7 +16,7 @@ namespace Tilekin
             var p=settings.platform;
             if(!p.enabled || d.view!=View.Platformer) return;
             int thickness=p.thickness>0?p.thickness:n;
-            int grass=ramps[master][3];
+            int grass=master==null ? 0x76bd4b : ramps[master][3];
             for(int x=0;x<n;x++) for(int y=0;y<n;y++)
             {
                 int i=x+y*n,h=Hash(x,0,d.seed);

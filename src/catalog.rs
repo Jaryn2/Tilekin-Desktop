@@ -25,24 +25,12 @@ pub fn kit(p: &Project, biome: usize, folder: &Path) -> Res<()> {
     let base = 104 + biome * 37;
     std::fs::create_dir(folder).map_err(|e| format!("Choose a fresh location. {e}"))?;
     for i in base..base + 37 {
-        let mut q = p.clone();
-        q.name = list["entries"][i][0].as_str().unwrap().into();
-        q.frames = list["entries"][i][1].as_u64().unwrap() as u32;
-        q.view = "terrain".into();
-        q.preset = 0;
-        q.source.clear();
-        q.studio.work.sequence.clear();
-        q.studio.work.advanced = Value::Null;
-        q.studio.work.values.remove("recipe");
-        q.legacy = None;
-        q.studio.order.clear();
-        q.studio.holds.clear();
-        q.studio.edits.clear();
-        q.studio.locked.clear();
-        q.studio.notes.clear();
-        q.studio.effects.insert("catalog".into(), (i + 1) as i32);
+        let mut q = crate::advanced::select(p, "kit", i - 104)?;
+        q.studio.look.clone_from(&p.studio.look);
+        q.name = list["entries"][i][0].as_str().unwrap().to_owned();
+        let q = crate::work::clean(&q);
         let name = crate::safe(&q.name);
-        crate::export::atomic(&folder.join(format!("{name}.png")), &png(&q.atlas()))?;
+        crate::export::atomic(&folder.join(format!("{name}.png")), &png(&q.render()?))?;
         crate::export::atomic(
             &folder.join(format!("{name}.tilekin")),
             &serde_json::to_vec(&q).map_err(err)?,

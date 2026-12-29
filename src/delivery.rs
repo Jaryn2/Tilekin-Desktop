@@ -46,7 +46,15 @@ pub fn write(p: &Project, kind: &str, folder: &Path) -> Res<()> {
     p.validate()?;
     if !matches!(
         kind,
-        "pack" | "world" | "lights" | "building" | "variants" | "unity" | "share"
+        "pack"
+            | "world"
+            | "lights"
+            | "building"
+            | "variants"
+            | "unity"
+            | "share"
+            | "starters"
+            | "selection"
     ) {
         return Err("Unknown delivery format".into());
     }
@@ -93,6 +101,39 @@ pub fn write(p: &Project, kind: &str, folder: &Path) -> Res<()> {
                 &serde_json::to_vec(&bundle).map_err(err)?,
             )?;
             save("Source.tilekin", &serde_json::to_vec(p).map_err(err)?)?;
+        }
+        "starters" | "selection" => {
+            let names = crate::catalog::catalog();
+            let ids = if kind == "starters" {
+                (0..104).collect::<Vec<_>>()
+            } else {
+                let selected = w.meta.get("selection").ok_or("Choose at least one set.")?;
+                let mut ids = selected
+                    .split(',')
+                    .map(|k| {
+                        k.parse::<usize>()
+                            .ok()
+                            .filter(|i| *i < crate::catalog::COUNT)
+                            .ok_or("Invalid batch selection.")
+                    })
+                    .collect::<Result<Vec<_>, _>>()?;
+                ids.sort_unstable();
+                ids.dedup();
+                ids
+            };
+            for i in ids {
+                let q = crate::advanced::select(
+                    p,
+                    if i < 104 { "preset" } else { "kit" },
+                    if i < 104 { i } else { i - 104 },
+                )?;
+                let title = crate::safe(names["entries"][i][0].as_str().unwrap_or("Terrain"));
+                save(&format!("{i:04}-{title}.png"), &png(&q.render()?))?;
+                save(
+                    &format!("{i:04}-{title}.tilekin"),
+                    &serde_json::to_vec(&work::clean(&q)).map_err(err)?,
+                )?;
+            }
         }
         "variants" => {
             for i in 0..w.num("count", 12, 2, 36) as u32 {

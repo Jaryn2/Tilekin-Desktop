@@ -9,6 +9,7 @@ impl Project {
         let flow = s.on("continuous") || s.on("gust");
         let (fx, fy, phase) = (val("flowX", 1), val("flowY", 0), val("phase", 0));
         let chance = val("playChance", 100).max(0) as u32;
+        let active = val("active", 100).max(0) as u32;
         let delay = val("delay", 0).clamp(0, 32) as u32;
         let mut starts = vec![];
         let mut waits = vec![];
@@ -16,6 +17,12 @@ impl Project {
         for i in 0..self.cells.len() {
             let (x, y) = ((i % self.w) as u32, (self.h - 1 - i / self.w) as u32);
             let h = hash(x, y, self.seed);
+            if hash(x, y, self.seed ^ 411) % 100 >= active {
+                starts.push(0);
+                waits.push(0);
+                rates.push(0.);
+                continue;
+            }
             let first = if flow {
                 x as i32 * fx + y as i32 * fy
             } else if self.random {
@@ -37,7 +44,7 @@ impl Project {
                     * (1. + (((h >> 8) % 201) as i32 - 100) as f32 * self.spread as f32 / 10000.),
             )
         }
-        json!({"offsets":starts,"pauses":waits,"speeds":rates,"flow":flow,"flowX":fx,"flowY":fy,"phase":phase,"playChance":chance,"delay":delay})
+        json!({"active":active,"offsets":starts,"pauses":waits,"speeds":rates,"flow":flow,"flowX":fx,"flowY":fy,"phase":phase,"playChance":chance,"delay":delay})
     }
 }
 #[test]

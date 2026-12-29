@@ -1,3 +1,5 @@
+import { scenery } from "./scenes";
+import { api, type Preview } from "./model";
 import React, { useEffect, useRef, useState } from "react";
 import { type Tools, type Sheet, pixels } from "./studio";
 function contains(points: number[][], x: number, y: number) {
@@ -9,7 +11,7 @@ function contains(points: number[][], x: number, y: number) {
   }
   return hit;
 }
-export function Playtest({ v, p }: Tools & { v: Sheet }) {
+export function Playtest({ v, p, report }: Tools & { v: Sheet }) {
   const c = useRef<HTMLCanvasElement>(null),
     keys = useRef(new Set<string>());
   const [reset, restart] = useState(0),
@@ -27,6 +29,40 @@ export function Playtest({ v, p }: Tools & { v: Sheet }) {
       h = p.h,
       cells = p.cells.slice(),
       e = p.studio.effects;
+    const paint = scenery(p),
+      phaseArt = new Map<number, HTMLImageElement>(),
+      failed = new Set<number>();
+    let live = true,
+      loading = false;
+    const atlas = (slot: number) => {
+      if (!phaseArt.has(slot) && !loading && !failed.has(slot)) {
+        loading = true;
+        void api<Preview>("preview", {
+          project: p,
+          season: (Math.floor(slot / 4) + 1) % 4,
+          light: slot % 4,
+        })
+          .then(async (res) => {
+            if (!live) return;
+            const im = new Image();
+            im.src = "data:image/png;base64," + res.image;
+            await im.decode();
+            if (phaseArt.size >= 3)
+              phaseArt.delete(phaseArt.keys().next().value!);
+            phaseArt.set(slot, im);
+          })
+          .catch((err) => {
+            if (live) {
+              report(String(err));
+              failed.add(slot);
+            }
+          })
+          .finally(() => {
+            loading = false;
+          });
+      }
+      return phaseArt.get(slot) ?? v.img;
+    };
     const tile = Math.min(48, Math.floor(2048 / Math.max(w, h)));
     el.width = w * tile;
     el.height = h * tile;
@@ -89,11 +125,17 @@ export function Playtest({ v, p }: Tools & { v: Sheet }) {
         (keys.current.has("up") || keys.current.has("down"))
       )
         return false;
-      const shape = p.studio.shapes[k] || (e.collision ?? 1) + 1;
+      const shape =
+        p.studio.shapes[k] || (settings.trace ? 3 : (e.collision ?? 1) + 1);
       if (shape === 1) return false;
       if (platform && e.oneWay && (!down || y + 0.38 > Math.floor(b) + 0.035))
         return false;
-      if (shape === 3 && poly.length && !p.studio.shapes[k]) {
+      if (
+        shape === 3 &&
+        !settings.trace &&
+        poly.length &&
+        !p.studio.shapes[k]
+      ) {
         if (!contains(poly, a % 1, 1 - (b % 1))) return false;
       } else if (shape === 3) {
         if (!cache.has(k)) cache.set(k, pixels(v, k, 0));
@@ -201,6 +243,17 @@ export function Playtest({ v, p }: Tools & { v: Sheet }) {
           update(i);
         }
       });
+      const phase =
+        (settings.phaseLight ?? 0) +
+        (settings.clock
+          ? (time * 4) / Math.max(4, settings.dayLength ?? 60)
+          : 0);
+      const season =
+        ((settings.season ?? 0) +
+          (settings.seasons ? Math.floor(phase / 4) : 0)) %
+        4;
+      const seasonal = settings.seasonArt && p.studio.work.advanced,
+        art = seasonal ? atlas(season * 4 + (Math.floor(phase) % 4)) : v.img;
       g.clearRect(0, 0, el.width, el.height);
       const seq = v.data.timeline,
         { speeds, offsets, pauses } = v.data.timing;
@@ -215,7 +268,7 @@ export function Playtest({ v, p }: Tools & { v: Sheet }) {
             ? 0
             : seq[(Math.min(seq.length - 1, pos) + offsets[i]) % seq.length];
         g.drawImage(
-          v.img,
+          art,
           (k % 8) * n,
           (Math.floor(k / 8) + frame * 8) * n,
           n,
@@ -235,7 +288,12 @@ export function Playtest({ v, p }: Tools & { v: Sheet }) {
           (p.studio.shapes[k] || (e.collision ?? 1) + 1) !== 1
         ) {
           g.strokeStyle = "#ffb755";
-          if (poly.length && !p.studio.shapes[k] && e.collision === 2) {
+          if (
+            !settings.trace &&
+            poly.length &&
+            !p.studio.shapes[k] &&
+            e.collision === 2
+          ) {
             g.beginPath();
             poly.forEach(([x, y]) =>
               g.lineTo(u + x * tile, z + (1 - y) * tile),
@@ -245,15 +303,6 @@ export function Playtest({ v, p }: Tools & { v: Sheet }) {
           } else g.strokeRect(u + 0.5, z + 0.5, tile - 1, tile - 1);
         }
       });
-      const phase =
-        (settings.phaseLight ?? 0) +
-        (settings.clock
-          ? (time * 4) / Math.max(4, settings.dayLength ?? 60)
-          : 0);
-      const season =
-        ((settings.season ?? 0) +
-          (settings.seasons ? Math.floor(phase / 4) : 0)) %
-        4;
       const tints = ["#00000000", "#c65a1a50", "#10245699", "#ffbadd45"];
       const cover = (ink: string, amount: number) => {
         g.save();
@@ -262,9 +311,24 @@ export function Playtest({ v, p }: Tools & { v: Sheet }) {
         g.fillRect(0, 0, el.width, el.height);
         g.restore();
       };
-      cover(["#00000000", "#ae512751", "#d3f2ff72", "#82ef8940"][season], 1);
-      cover(tints[Math.floor(phase) % 4], 1 - (phase % 1));
-      cover(tints[(Math.floor(phase) + 1) % 4], phase % 1);
+      if (!seasonal) {
+        cover(["#00000000", "#ae512751", "#d3f2ff72", "#82ef8940"][season], 1);
+        cover(tints[Math.floor(phase) % 4], 1 - (phase % 1));
+        cover(tints[(Math.floor(phase) + 1) % 4], phase % 1);
+      }
+      cells.forEach((solid, i) => {
+        if (solid)
+          paint(
+            g,
+            i,
+            (i % w) * tile,
+            Math.floor(i / w) * tile,
+            tile,
+            time,
+            (contact.get(i) ?? 0) > time,
+            true,
+          );
+      });
       for (const q of trail) {
         const age = time - q.t;
         g.save();
@@ -306,6 +370,7 @@ export function Playtest({ v, p }: Tools & { v: Sheet }) {
     raf = requestAnimationFrame(draw);
     return () => {
       cancelAnimationFrame(raf);
+      live = false;
       keys.current.clear();
     };
   }, [p, v, reset, platform]);

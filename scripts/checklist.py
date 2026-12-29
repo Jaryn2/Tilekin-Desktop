@@ -1,5 +1,5 @@
 """Sync the permanent Desktop checklist with the labels shown in Workshop."""
-import json
+import json, re
 from pathlib import Path
 import sys
 
@@ -21,7 +21,7 @@ if set(groups)!=set(checks) or len(groups)!=10 or any(len(g)!=10 for g in groups
     sys.exit("Expected ten groups of ten features")
 if len({item.casefold().strip() for g in groups.values() for item in g if item.strip()})!=100:
     sys.exit("Expected 100 distinct labels")
-intro="""# Tilekin Studio 0.4.0 · permanent feature checklist
+intro="""# Tilekin Studio 0.5.0 · permanent feature checklist
 
 This inventory belongs to Desktop. A checked item means the feature has an implementation. Tests are listed by area. A check does not certify every combination, macOS dialog or target engine. Run python3 scripts/checklist.py --check after making changes. Update the inventory in ui/features.json and the evidence in scripts/checklist.py, then regenerate this file.
 
@@ -47,22 +47,50 @@ The Rust test classic_reference_pixels compares the generated pixels against all
 | Layer controls | Material library, masks, transforms, blends, travel, order and locks | Twelve Advanced part types use the native renderer. Additional Workshop layers use the Desktop compositor. |
 | Motion masks | Freeze pixels at frame one in Motion | Applied to generated tiles. Hand edits take priority. |
 | Contact animation | Motion, Playtest and StudioWorld | Assign the actor or call Step in Unity. |
-| Imported frame sequences | Horizontal or vertical strips | Two to sixteen square frames, resized to tile size. |
+| Imported frame sequences | PNG strips or tile-size grids | Two to sixteen square frames, resized to tile size. |
 | Color stack | Grades, layer colors and palettes | Up to 32 adjustments. |
-| Seasons | Simulation and StudioWorld | Four seasonal tints. Climate simulation and seasonal art swaps differ. |
-| Day and night | Four phases, duration and cycling | Map tint, independent of the lighting texture export. |
+| Seasons | Simulation and StudioWorld | Four seasons and four lighting phases with optional rendered atlas swaps. Unity and Playtest climate effects are approximations. |
+| Day and night | Four phases, duration and cycling | Tint fallback or phase artwork. Lighting and alpha maps can export separately. |
 | Interactive effects | Playtest trails and contact, Unity step effects | Map color feedback. Game-specific character logic stays with the game. |
-| Polygon colliders | Vertex editor, presets, Playtest and Unity physics outlines | Tested in 6000.7 including editor restart. Other engines receive data. |
+| Polygon colliders | Vertex editor, alpha tracing, presets, Playtest and Unity physics outlines | Tested in 6000.7 including editor restart. Other engines receive data. |
 | Damage and repair | Staged hits, manual repairs, timed regrowth | Playtest and optional Unity scene component. |
-| Platformer | Ledge, rise, wall, vines, underside, ladder and collision controls | Movement preview uses simplified physics. |
+| Platformer | Five ledge profiles, rise, wall, vines, underside, ladder and collision controls | Movement preview uses simplified physics. |
 | Project conversion | Blueprint import, editable export, frozen pixel copy and Source.tilekin | Design files only. Arbitrary scenes, plugins, object references and every Unity-only property cannot round-trip. Unity sample map is 12 × 9. |
-| Tutorials and examples | 42 individual lessons, 24 guided paths, five sample projects | Shared tasks are regrouped for Desktop. The full Unity example archive is separate. |
+| Tutorials and examples | 42 individual lessons, 24 guided paths, six Desktop projects, two Unity designs and seven style files | Shared tasks are regrouped for Desktop. First Terrain includes the Unity designs and styles. |
 | Runtime integration | Ten engine exporters plus Universal, Unity importer and scene script | Engines differ in supported behavior. Native execution of every engine remains unverified. |
 
-## Ten groups of ten
+## Desktop 0.5 additions
+
+- [x] Editable 104-starter and selected collection batches, with PNG comparison after reopening. See tests/transfer.py.
+- [x] Full Desktop canvas, terrain overrides, layers, keyframes, locks and timing in Advanced design JSON. Unity reads the supported subset.
+- [x] Animated tile percentage, source grid, compact and hollow sheet reimport, frame copying and component grid import. See tests/scenes.mjs.
+- [x] Seasonal art, snow buildup, growth, patch colors, prop placement, sway and bend in the map or Playtest and generated scene component.
+- [x] Optional three-layer Unity map, lighting PNGs, alpha mask, settings JSON and opaque-pixel outlines. See tests/ClimateTest.cs and tests/transfer.py.
+- [x] Seven style renders and two Unity design previews. See tests/samples.py.
+- [x] All 24 guided paths traversed through 77 highlighted steps. See tests/scenes.mjs. This checks navigation and completion.
+- [x] Five platform profiles, search by alias, keyboard navigation and pinned sample previews.
+
+## Workshop controls
+
+The 44 rows below are derived from ui/studio.ts. The browser test moves each control and checks the saved draft. The rendering and export test compares 32 paired rendered examples, four fill maps and eight runtime metadata pairs. It also compares the rendered examples with the thumbnails shipped in Desktop. Runtime metadata checks do not simulate a complete game.
+
+
 
 """
+for file in ['tests/scenes.mjs','tests/samples.py','tests/transfer.py','tests/ClimateTest.cs','tests/workshop.py','ui/examples.png']:
+    if not (root/file).is_file():
+        sys.exit('Missing evidence '+file)
+source=(root/'ui/studio.ts').read_text().split('export const settings:')[1].split('};')[0]
+fields=re.findall(r'\[\s*"(\w+)",\s*"([^"]+)",\s*(-?\d+),\s*(\d+),',source)
+examples=json.loads((root/'ui/examples.json').read_text())
+if len(fields)!=44 or set(examples)!={row[0] for row in fields}:
+    sys.exit('Workshop labels and examples differ')
 out = [intro]
+for k,label,_,_ in fields:
+    _,a,b=examples[k]
+    check='scene metadata' if k in ['movement','friction','oneWay','destructible','damage','damageStages','footprints','ripples'] else 'placement' if k in ['patch','offset','separate','diagonal'] else 'pixels'
+    out.append(f'- [x] {label} · {check} at {a} and {b}\n')
+out.append('\n## Ten groups of ten\n\n')
 for name,items in groups.items():
     code,src,test,description=checks[name]
     for filename in (src,test):
@@ -71,13 +99,25 @@ for name,items in groups.items():
     out.append(f'### {name}\n\n{description}\n\nSee `{src}` and `{test}`.\n\n')
     out.extend(f'- [x] {code}{i:02d} · {item}\n' for i,item in enumerate(items,1))
     out.append('\n')
-out.append("""## Open verification
+out.append("""## Verification record for Desktop 0.5
+
+| Area | Exercised |
+|---|---|
+| Project and rendering | 26 Rust tests, format and Clippy. All 1,066 reference comparisons, 90 paired Advanced probes, 717 catalog layer choices and 42 motion variants. |
+| User interface | Chrome with compiled Rust commands and simulated native pickers. All seven Advanced sections, 44 Workshop control changes and stored values, 42 lesson destinations and 77 guided steps. |
+| Automation | Local REST, standard input MCP and separate MCP loopback checks. No hosted request. |
+| Unity 6000.7.1f1 | Disposable editor projects. Two JSON forms of Willow Inlet, palette rebuilds, animation, junctions, static tiles, rule brush, palette append, auto sync, polygon persistence after restart, tracing, break and repair, 16 seasonal phases and a three-layer map. |
+| Unity 6000.3 | Generated importer and runtime scripts compiled against reference assemblies. |
+| Other targets | Godot 4.4.1 headless import and tile checks, Phaser runtime, Defold build and Bevy compile. Bevy dependency block 0.1.6 produced a future compatibility warning. Construct mock and GameMaker, Unreal and GDevelop data checks. All 11 output folders compared against the reference atlas. |
+| Apple Silicon | Disk image checksum, mounted bundle signature and tests with the executable from the image. Local ad hoc signature only. |
+
+## Open verification
 
 - [ ] Exercise native file pickers, drag installation and first launch on another Mac.
-- [ ] Rebuild and test Windows and Linux installers for 0.4.0.
+- [ ] Rebuild and test Windows and Linux installers for 0.5.0.
 - [ ] Test the updated Sprite importer in Unity 6000.3 and test remaining adapters inside their editors.
 - [ ] Check remaining parameter combinations, editor-only features and engine runtimes side by side. See ADVANCED.md for the tested subset.
-- [ ] Run each complete guided path with a first-time user. Browser coverage includes all lesson destinations and one full guided sequence.
+- [ ] Run each complete guided path with a first-time user. Browser coverage includes 42 destinations and every path. Usability with a new user still needs observation.
 - [ ] Verify a hosted Codex request separately. The local REST and MCP tests do not contact a hosted service.
 """)
 data=''.join(out)

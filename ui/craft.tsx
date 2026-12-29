@@ -1,3 +1,4 @@
+import { SceneTools } from "./scenes";
 import React, { useEffect, useRef, useState } from "react";
 import {
   Panel,
@@ -283,12 +284,17 @@ export function Motion(props: Props) {
   const strip = async (file: File) => {
     const img = await createImageBitmap(file);
     try {
-      const horizontal = img.width >= img.height,
-        h = Math.min(img.width, img.height),
-        count = Math.max(img.width, img.height) / h;
+      const grid =
+          img.width % n === 0 &&
+          img.height % n === 0 &&
+          Math.min(img.width, img.height) > n &&
+          img.width * img.height <= 16 * n * n,
+        h = grid ? n : Math.min(img.width, img.height),
+        cols = img.width / h,
+        count = cols * (img.height / h);
       if (!Number.isInteger(count) || count < 2 || count > 16)
         throw Error(
-          "Choose a strip of 2–16 square frames, side by side or stacked.",
+          "Choose 2–16 square frames in a strip or a grid at the current tile size.",
         );
       const c = document.createElement("canvas");
       c.width = n;
@@ -299,8 +305,8 @@ export function Motion(props: Props) {
         g.clearRect(0, 0, n, n);
         g.drawImage(
           img,
-          horizontal ? i * h : 0,
-          horizontal ? 0 : i * h,
+          (i % cols) * h,
+          Math.floor(i / cols) * h,
           h,
           h,
           0,
@@ -315,13 +321,39 @@ export function Motion(props: Props) {
             : (a[j * 4] << 16) + (a[j * 4 + 1] << 8) + a[j * 4 + 2],
         );
       });
+      const a = w.advanced,
+        master = a?.parts.find((l) => l.type === 1 && !l.classic && l.visible);
+      const advanced =
+        a && master
+          ? {
+              ...a,
+              parts: a.parts.map((l) =>
+                l === master
+                  ? {
+                      ...l,
+                      flat: false,
+                      art: {
+                        name: file.name,
+                        size: n,
+                        cell: -1,
+                        frame: -1,
+                        pixels: sequence[0],
+                      },
+                    }
+                  : l,
+              ),
+              single: { ...a.single, enabled: true },
+            }
+          : null;
       change({
+        ...(advanced ? {} : { source: sequence[0] }),
         frames: count,
         studio: {
           ...s,
           holds: [],
           order: [],
-          work: { ...w, sequence, values: { ...e, recipe: 0 } },
+          effects: { ...s.effects, catalog: 0 },
+          work: { ...w, advanced, sequence, values: { ...e, recipe: 0 } },
         },
       });
       start(false);
@@ -409,8 +441,10 @@ export function Motion(props: Props) {
           {tab === 2 && (
             <>
               <p>
-                Use a horizontal or vertical PNG strip of 2–16 square frames.
-                This replaces frame order and holds.
+                Import 2–16 square frames in a strip or a grid at the current
+                tile size. This sets the source, order and holds. A stack
+                without a visible Advanced surface switches to single-tile mode.
+                Undo restores the previous stack.
               </p>
               <input
                 type="file"
@@ -757,6 +791,7 @@ export function Simulation(props: Props) {
             </>
           )}
           {toggle("frozen", "Frozen ground")}
+          <SceneTools {...props} />
           {toggle("contact", "Play on contact")}
           {toggle("repairTime", "Regrow broken tiles")}
           {!!e.repairTime && range("regrow", "Regrowth · seconds", 1, 60, 4)}

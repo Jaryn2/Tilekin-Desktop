@@ -1221,7 +1221,7 @@ export function Layers(props: Props & { colors?: boolean }) {
                 {hasArt && (
                   <div className="advLine">
                     <button
-                      disabled={lib.length >= 256}
+                      disabled={lib.length >= 1024}
                       onClick={() => {
                         write({ library: [...lib, l.art] });
                         pick(lib.length);

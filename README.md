@@ -1,8 +1,12 @@
-# Tilekin Studio 0.4.0 preview
+# Tilekin Studio 0.5.0 preview
 
 Standalone Rust and Tauri desktop editor with a React and TypeScript interface. It runs without a game engine. The Unity package remains a separate product. Studio never discovers, updates or installs into existing game projects automatically.
 
 [Advanced editor and verification](ADVANCED.md) · [Willow Inlet sample](Samples/Willow%20Inlet.tilekin) · [0.3 guide](PREVIEW-03.md) · [Permanent feature checklist](FEATURES.md) · [Try Ember Quay](Samples/Ember%20Quay.tilekin) · [Plan](PLAN-03.md)
+
+## New in 0.5
+
+Open [Fern Steps](Samples/Fern%20Steps.tilekin) in Workshop → Playtest to see the seasons change on a platformer. For a drawing exercise, start with [First Terrain](Samples/First%20Terrain/README.md) or open [Willow Inlet](Samples/Willow%20Inlet.tilekin). In Workshop, choose Shape. Hover or keyboard-focus a control to see a pair of examples. Pin an example to keep it in view. For seasonal artwork, weather, collision tracing, layered Unity maps and batch exports, see the [0.5 walkthrough](ADVANCED.md#workshop-and-scene-tools).
 
 ![Classic editor with editable material layers](docs/classic03.png)
 
@@ -125,6 +129,10 @@ export CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 python3 tests/protocol.py "$STUDIO"
 python3 tests/files.py "$STUDIO"
 python3 tests/features.py "$STUDIO"
+python3 tests/transfer.py "$STUDIO"
+python3 tests/samples.py "$STUDIO"
+python3 tests/workshop.py "$STUDIO"
+SCENES_ONLY=1 node tests/ui.mjs
 python3 scripts/checklist.py --check
 cargo test --release --locked mcp_loopback -- --ignored
 node tests/ui.mjs
@@ -139,7 +147,7 @@ The file checks need Pillow and pytiled-parser. The UI harness supplies file-dia
 
 The feature list shown in Workshop also drives FEATURES.md. Regenerate with python3 scripts/checklist.py. CI checks for drift. To regenerate the material thumbnails after changing the Classic renderer, run cargo test --release generate_picker -- --ignored before building the interface.
 
-The CLI accepts `tilekin-studio deliver PROJECT KIND NEW_FOLDER`. Use pack, share, world, building, variants, lights or unity for KIND. For disposable Unity projects, use tests/SyncTest.cs without -quit and tests/WorldTest.cs followed by tests/ReloadCheck.cs in a new editor session. Use tests/ImportTest.cs separately with the Tilekin Unity runtime. Set TILEKIN_TRANSFER_TEST to the absolute transfer directory. The test writes RGBA output beside both input files.
+The CLI accepts `tilekin-studio deliver PROJECT KIND NEW_FOLDER`. Use pack, share, world, building, variants, lights, starters, selection or unity for KIND. For selection, save a project with a custom batch first. For disposable Unity projects, use tests/SyncTest.cs without -quit and tests/WorldTest.cs followed by tests/ReloadCheck.cs in a new editor session. Use tests/ImportTest.cs separately with the Tilekin Unity runtime. Set TILEKIN_TRANSFER_TEST to the absolute transfer directory. The test writes RGBA output beside both input files.
 
 ### Preview fixtures
 

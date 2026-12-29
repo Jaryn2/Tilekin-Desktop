@@ -294,6 +294,7 @@ export function resizeStudio(p: Project, n: number) {
     ...p.studio,
     work: {
       ...p.studio.work,
+      stamp: resample(p.studio.work.stamp ?? []),
       mask: resample(p.studio.work.mask),
       sequence: p.studio.work.sequence.map(resample),
       links: p.studio.work.links.map(resample),

@@ -96,7 +96,19 @@ export function Collection({ p, change, go, report }: Tools) {
   }
   const apply = async () => {
     if (group === "colors") {
-      change({ studio: { ...s, palette: catalog.colors[idx][1] as number[] } });
+      const palette = catalog.colors[idx][1] as number[];
+      change({
+        studio: {
+          ...s,
+          palette,
+          work: {
+            ...s.work,
+            advanced: s.work.advanced
+              ? { ...s.work.advanced, limit: Math.min(32, palette.length) }
+              : null,
+          },
+        },
+      });
       return;
     }
     const art = await sample(img, idx, p.size);
@@ -172,6 +184,7 @@ export function Collection({ p, change, go, report }: Tools) {
       >
         {busy ? "Exporting…" : "Export 37-piece kit"}
       </button>
+      <Batch {...{ p, change, report, go, start, kit, busy, wait }} />
       <p>
         Writes PNGs and editable projects in a new folder with your map and
         style. Individual hand edits stay in this project.
@@ -250,5 +263,92 @@ export function Collection({ p, change, go, report }: Tools) {
         </button>
       </div>
     </>
+  );
+}
+
+function Batch({
+  p,
+  change,
+  report,
+  start,
+  kit,
+  busy,
+  wait,
+}: Tools & {
+  start: number;
+  kit: boolean;
+  busy: boolean;
+  wait: (v: boolean) => void;
+}) {
+  const s = p.studio,
+    w = s.work;
+  const chosen = new Set(
+    (w.meta.selection || "").split(",").filter(Boolean).map(Number),
+  );
+  const save = () =>
+    change({
+      studio: {
+        ...s,
+        work: { ...w, meta: { ...w.meta, selection: [...chosen].join(",") } },
+      },
+    });
+  const send = async (kind: string) => {
+    wait(true);
+    try {
+      const path = await api("deliver", { project: p, kind });
+      if (path) report("Saved editable sets to " + path);
+    } catch (err) {
+      report(String(err));
+    } finally {
+      wait(false);
+    }
+  };
+  return (
+    <details className="since">
+      <summary>Custom batch · {chosen.size} selected</summary>
+      <p>
+        Keep choosing across biomes. Each set includes a PNG and editable
+        project.
+      </p>
+      <div className="batchList">
+        {times(kit ? 37 : 4)
+          .map((i) => start + i)
+          .map((j) => (
+            <label className="toggle" key={j}>
+              <input
+                type="checkbox"
+                disabled={busy}
+                checked={chosen.has(j)}
+                onChange={(ev) => {
+                  if (ev.target.checked) chosen.add(j);
+                  else chosen.delete(j);
+                  save();
+                }}
+              />
+              {String(catalog.entries[j][0]).replace(/^.*? · /, "")}
+            </label>
+          ))}
+      </div>
+      <div className="chips">
+        <button
+          disabled={busy || !chosen.size}
+          onClick={() => send("selection")}
+        >
+          Export selection
+        </button>
+        <button
+          disabled={busy || !chosen.size}
+          onClick={() => {
+            chosen.clear();
+            save();
+          }}
+        >
+          Clear selection
+        </button>
+      </div>
+      <button className="full" disabled={busy} onClick={() => send("starters")}>
+        Export all 104 starters
+      </button>
+    </details>
   );
 }

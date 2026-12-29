@@ -153,7 +153,7 @@ pub fn export(p: &Project, root: &Path, targets: &[String]) -> Res<()> {
     let n = p.size;
     let seq = p.timeline();
     let timing = p.timing();
-    let mut meta = json!({"junction":{"surfaces":p.studio.junction.surfaces.iter().map(|a|json!({"pixels":a})).collect::<Vec<_>>(),"pairs":p.studio.junction.pairs,"sides":p.studio.junction.sides,"fps":p.studio.junction.fps,"map":p.studio.junction.map},"version":1,"size":n,"ppu":p.studio.work.advanced["ppu"].as_u64().unwrap_or_default().min(4096),"frames":p.frames,"fps":p.fps,"seed":p.seed,"random":p.random,"spread":p.spread,"w":p.w,"h":p.h,"view":p.view,"ids":ids,"timeline":seq,"lookup":p.lookup(),"automatic":table(p.rules),"custom":p.studio.custom,"patch":p.studio.get("patch"),"offset":p.studio.get("offset"),"diagonal":p.studio.on("diagonal"),"separate":p.studio.on("separate"),"useHollow":p.studio.on("hollow"),"collision":p.studio.effects.get("collision").copied().unwrap_or(1),"shapes":p.studio.shapes,"physics":p.studio.effects,"footstep":p.studio.footstep,"rules":p.rules,"weights":p.studio.weights,"freeze":p.studio.on("freeze"),"only":p.studio.on("only"),"fixedFill":p.studio.on("fixed"),"hollow":crate::studio::hollow_slots(),"masks":masks()});
+    let mut meta = json!({"junction":{"surfaces":p.studio.junction.surfaces.iter().map(|a|json!({"pixels":a})).collect::<Vec<_>>(),"pairs":p.studio.junction.pairs,"sides":p.studio.junction.sides,"fps":p.studio.junction.fps,"map":p.studio.junction.map},"version":1,"size":n,"ppu":p.studio.work.advanced["ppu"].as_u64().unwrap_or_default().min(4096),"frames":p.frames,"fps":p.fps,"seed":p.seed,"random":p.random,"spread":p.spread,"w":p.w,"h":p.h,"view":p.view,"ids":ids,"timeline":seq,"lookup":p.lookup(),"automatic":table(p.rules),"custom":p.studio.custom,"patch":p.studio.get("patch"),"offset":p.studio.get("offset"),"diagonal":p.studio.on("diagonal"),"separate":p.studio.on("separate"),"useHollow":p.studio.on("hollow"),"collision":p.studio.effects.get("collision").copied().unwrap_or(1),"shapes":p.studio.shapes,"physics":p.studio.effects,"footstep":p.studio.footstep,"rules":p.rules,"weights":p.studio.weights,"freeze":p.studio.on("freeze"),"only":p.studio.on("only"),"fixedFill":p.studio.on("fixed")||p.studio.work.advanced["randomFill"]==false,"vary":p.studio.work.advanced["randomFill"]!=false,"hollow":crate::studio::hollow_slots(),"masks":masks()});
     meta.as_object_mut()
         .unwrap()
         .extend(timing.as_object().unwrap().clone());
@@ -161,6 +161,32 @@ pub fn export(p: &Project, root: &Path, targets: &[String]) -> Res<()> {
     meta["polygon"] = json!(work.polygon.iter().flatten().copied().collect::<Vec<_>>());
     let s = &p.studio;
     meta["world"] = json!({"season":work.num("season",0,0,3),"phaseLight":work.num("phaseLight",0,0,3),"clock":work.flag("clock"),"seasons":work.flag("seasons"),"dayLength":work.num("dayLength",60,4,300),"contact":work.flag("contact"),"duration":work.num("duration",800,100,5000),"repairTime":work.flag("repairTime"),"regrow":work.num("regrow",4,1,60),"frozen":work.flag("frozen"),"footprints":s.on("footprints"),"ripples":s.on("ripples"),"damageStages":s.get("damageStages").clamp(1,8),"destructible":s.on("destructible"),"ladder":s.on("ladder"),"oneWay":s.on("oneWay"),"movement":*s.effects.get("movement").unwrap_or(&100)as f32/100.,"friction":*s.effects.get("friction").unwrap_or(&40)as f32/100.,"damage":s.get("damage"),"footstep":s.footstep});
+    let world = &mut meta["world"];
+    for (key, default, min, max) in [
+        ("buildup", 0, 0, 100),
+        ("windSpeed", 100, 0, 500),
+        ("patchHue", 0, 0, 180),
+        ("patchSat", 0, 0, 100),
+        ("patchLight", 0, 0, 100),
+        ("spacing", 2, 0, 32),
+        ("chance", 20, 0, 100),
+        ("propSize", 2, 1, 8),
+    ] {
+        world[key] = json!(work.num(key, default, min, max));
+    }
+    for key in ["spreadGrowth", "trace", "seasonArt", "propTop", "propFlip"] {
+        world[key] = json!(work.flag(key));
+    }
+    for key in ["bend", "wind", "corruption", "growth", "snow"] {
+        world[key] = json!(s.get(key));
+    }
+    world["stamp"] = json!(work.stamp);
+    world["patch"] = json!(s.get("patch").max(1));
+    world["stampSize"] = json!(p.size);
+    if work.flag("seasonArt") && work.advanced.is_null() {
+        world["seasonArt"] = json!(false);
+    }
+    meta["split"] = json!(work.flag("split"));
     let tiles:Vec<_>=(0..64u32).map(|k|json!({"id":k,"animation":seq.iter().map(|f|json!({"tileid":64*f+k,"duration":(1000./p.fps as f32).round() as u32})).collect::<Vec<_>>()})).collect();
     let map = json!({"version":"1.10","tiledversion":"1.10.2","type":"map","orientation":if p.view=="iso"{"isometric"}else{"orthogonal"},"renderorder":"right-down","infinite":false,"width":p.w,"height":p.h,"tilewidth":n,"tileheight":n,"nextobjectid":1,"nextlayerid":2,"layers":[{"id":1,"name":"Terrain","width":p.w,"height":p.h,"type":"tilelayer","opacity":1,"visible":true,"x":0,"y":0,"data":ids.iter().map(|v|v+1).collect::<Vec<_>>()}],"tilesets":[{"firstgid":1,"name":"Atlas","image":"Atlas.png","imagewidth":n*8,"imageheight":n*8*p.frames,"tilewidth":n,"tileheight":n,"margin":0,"spacing":0,"columns":8,"tilecount":64*p.frames,"tiles":tiles}]});
     for target in targets {
@@ -177,6 +203,26 @@ pub fn export(p: &Project, root: &Path, targets: &[String]) -> Res<()> {
         };
         save(".tilekin-export", b"1")?;
         save("Atlas.png", &raw)?;
+        if work.flag("lighting") {
+            for (j, name) in crate::maps::NAMES.iter().enumerate() {
+                save(
+                    &format!("Lighting/{name}.png"),
+                    &png(&crate::maps::light(p, &a, j)),
+                )?;
+            }
+            let mut mask = a.clone();
+            for px in mask.pixels_mut() {
+                *px = image::Rgba([px[3], px[3], px[3], 255]);
+            }
+            save("Lighting/Alpha.png", &png(&mask))?;
+        }
+        if work.flag("manifest") {
+            save(
+                "Settings.json",
+                &serde_json::to_vec(&crate::work::blueprint(&crate::work::clean(p)))
+                    .map_err(err)?,
+            )?;
+        }
         if p.studio.on("hollow") {
             save("Hollow.png", &png(&crate::studio::hollow(&a)))?;
         }
@@ -187,6 +233,12 @@ pub fn export(p: &Project, root: &Path, targets: &[String]) -> Res<()> {
         save("Map.json", map.to_string().as_bytes())?;
         let note = match target.as_str() {
             "Unity" => {
+                if work.flag("seasonArt") && !work.advanced.is_null() {
+                    for slot in 1..16 {
+                        let sheet = p.render_light(((slot / 4) + 1) % 4, slot % 4)?;
+                        save(&format!("Seasons/Phase{slot:02}.png"), &png(&sheet))?;
+                    }
+                }
                 save(
                     "StudioWorld.cs",
                     include_bytes!("../templates/StudioWorld.cs"),

@@ -1,0 +1,51 @@
+.since {
+  margin-block: 10px;
+  border-block: 1px solid var(--border);
+  padding-block: 6px;
+}
+.since summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 8px 2px;
+  line-height: 1.4;
+}
+.since summary:focus-visible,
+.pickFile:focus-within {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.pickFile {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 36px;
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 7px;
+  margin-block: 8px;
+  overflow: hidden;
+}
+.pickFile input[type="file"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.batchList {
+  max-height: 200px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.batchList label {
+  min-height: 30px;
+}
+@media (hover: hover) {
+  .pickFile:hover,
+  .since summary:hover {
+    background: var(--pick);
+  }
+}

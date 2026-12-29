@@ -18,6 +18,7 @@ export type Work = {
   advanced: import("./advanced").Design | null;
   values: Record<string, number>;
   meta: Record<string, string>;
+  stamp?: number[];
   mask: number[];
   keys: Record<number, number[]>;
   sequence: number[][];

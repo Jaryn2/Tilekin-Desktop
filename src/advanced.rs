@@ -196,8 +196,7 @@ pub fn capture(d: &Value) -> Value {
     }
     let t = &d["tools"];
     a["tools"] = json!({});
-    for k in "mix second detail outline ink gust lighting split threshold locks".split_whitespace()
-    {
+    for k in "mix second detail outline ink gust locks".split_whitespace() {
         if !t[k].is_null() {
             a["tools"][k] = t[k].clone()
         }
@@ -232,11 +231,23 @@ pub fn overlay(p: &Project, b: &mut Value) {
     }
     if let Some(t) = a["tools"].as_object() {
         for (k, v) in t {
-            b["tools"][k] = v.clone()
+            // Older Desktop files also saved the initial delivery and timing defaults here.
+            let current = match k.as_str() {
+                "threshold" => p.studio.work.values.contains_key("cutoff"),
+                "chance" => p.studio.effects.contains_key("active"),
+                "lighting" | "split" | "propTop" | "propFlip" | "manifest" => {
+                    p.studio.work.values.contains_key(k)
+                }
+                _ => false,
+            };
+            if !current {
+                b["tools"][k] = v.clone()
+            }
         }
     }
     b["tools"]["platform"]["enabled"] = json!(
         p.view == "platform"
+            && !p.studio.on("disableShape")
             && [
                 "slope",
                 "ladder",
@@ -325,10 +336,20 @@ impl Project {
                     | "round"
             )
         });
+        if self.studio.on("disableShape") {
+            s.effects.remove("round");
+            s.effects.remove("bricks");
+        }
+        if self.view != "platform" || self.studio.on("disableShape") {
+            if let Some(v) = self.studio.effects.get("cracks") {
+                s.effects.insert("cracks".into(), *v);
+            }
+        }
+        // Mask and explicit edits must win over any Desktop-only motion track.
         s.edits.clear();
         s.work.grades.clear();
         s.work.links.clear();
-        s.work.mask.clear();
+
         if self.grain != 0 || self.shadow != 0 || self.outline != 0 || self.rim != 0 {
             let ms = masks();
             for (x, y, c) in img.enumerate_pixels_mut() {
@@ -362,7 +383,18 @@ impl Project {
         if !post.studio.effects.is_empty() || !post.studio.layers.is_empty() {
             post.finish(&mut img)
         }
+        post.studio.edits.clone_from(&self.studio.edits);
         post.studio.work.finish(&post, &mut img);
+        for (index, art) in &self.studio.edits {
+            let k = *index as u32;
+            if k >= 64 * self.frames {
+                continue;
+            }
+            for (i, c) in art.iter().enumerate() {
+                let i = i as u32;
+                img.put_pixel(k % 8 * n + i % n, k / 8 * n + i / n, color(*c));
+            }
+        }
         Ok(img)
     }
 }

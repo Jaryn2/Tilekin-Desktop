@@ -1,3 +1,4 @@
+import { SheetTools } from "./scenes";
 import { Workspace, pages } from "./work";
 import { Junctions } from "./junction";
 import React, { useEffect, useState, useRef } from "react";
@@ -379,6 +380,7 @@ function Film(props: Props) {
             ["flowY", "Vertical phase", -16, 16, 0],
             ["phase", "Start offset", -16, 16, 0],
             ["delay", "Extra pause up to", 0, 32, 0],
+            ["active", "Animated tiles %", 0, 100, 100],
             ["playChance", "Loop chance %", 0, 100, 100],
           ] as [string, string, number, number, number][]
         )
@@ -588,6 +590,7 @@ function Pixels(props: Props) {
   };
   return (
     <>
+      <SheetTools {...props} />
       <div className="chips">
         <input
           type="color"
@@ -1228,6 +1231,39 @@ function Output({ p, change, v }: Props) {
       <p>
         Hollow includes every logical tile. Engine exports also include
         Hollow.png when selected.
+      </p>
+      <h3>Additional export files</h3>
+      {Object.entries({
+        lighting: "Lighting maps and alpha mask",
+        manifest: "Editable settings JSON",
+        split: "Unity map with three layers",
+      }).map(([key, title]) => (
+        <label key={key} className="toggle">
+          <input
+            type="checkbox"
+            checked={!!p.studio.work.values[key]}
+            onChange={(ev) =>
+              change({
+                studio: {
+                  ...p.studio,
+                  work: {
+                    ...p.studio.work,
+                    values: {
+                      ...p.studio.work.values,
+                      [key]: +ev.target.checked,
+                    },
+                  },
+                },
+              })
+            }
+          />
+          {title}
+        </label>
+      ))}
+      <p>
+        Set the emission cutoff in Lighting. Build the Unity palette to create
+        Studio Map.prefab with Background, Terrain and Details. Rebuilding
+        replaces this generated map. Duplicate it before editing.
       </p>
     </>
   );

@@ -7,6 +7,7 @@ using System.Linq;
 public static class WorldTest {
  public static void Run(){
   const string path="Assets/Desktop/";
+  StudioImport.Build(path+"Terrain.json");
   StudioAutoImport.Set(path+"Terrain.json",true);
   StudioAutoImport.Set(path+"Terrain.json",false);
   var brush=AssetDatabase.LoadAssetAtPath<StudioTerrain>(path+"Brush.asset");

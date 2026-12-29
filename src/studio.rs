@@ -383,7 +383,7 @@ impl Project {
                         .filter_map(|(i, d)| (mask & (1 << i) == 0).then_some(d))
                         .min()
                         .unwrap_or(n);
-                        if self.view == "platform" && k < 56 {
+                        if self.view == "platform" && k < 56 && !s.on("disableShape") {
                             let dy =
                                 if slope > 0 { n - 1 - x } else { x } * slope.unsigned_abs() / 100;
                             let cap = if thickness > 0 { thickness as u32 } else { n };
@@ -551,7 +551,8 @@ impl Project {
                         if rot > 0 && hash(x / 2, y / 2, self.seed ^ k) % 100 < rot {
                             c = mix(c, color(0x532056), 65, 0)
                         }
-                        let drift = (x as i32 - wind * t as i32 / 12).rem_euclid(n as i32) as u32;
+                        let drift = (x as i32 - wind.clamp(-100, 100) * n as i32 * t as i32 / 400)
+                            .rem_euclid(n as i32) as u32;
                         if ambient > 0 {
                             let up = matches!(ambient, 3 | 4 | 5 | 6 | 7 | 9);
                             let row = if up { (y + t) % n } else { (y + n - t % n) % n };
@@ -641,6 +642,43 @@ impl Project {
         let num = |v: &Value, k: &str, b: i64| v[k].as_i64().unwrap_or(b);
         let t = &d["tools"];
         let w = &mut s.work;
+        for key in ["propTop", "propFlip", "split", "lighting", "manifest"] {
+            if t[key] == true {
+                w.values.insert(key.into(), 1);
+            }
+        }
+        if let Some(c) = t["threshold"].as_i64() {
+            w.values.insert("cutoff".into(), c.clamp(0, 255) as i32);
+        }
+        if let Some(c) = t["chance"].as_i64() {
+            s.effects.insert("active".into(), c.clamp(0, 100) as i32);
+        }
+        let variants = &t["variants"];
+        w.stamp = bitmap(&variants["stamp"], self.size).unwrap_or_default();
+        for (name, key) in [
+            ("hue", "patchHue"),
+            ("saturation", "patchSat"),
+            ("brightness", "patchLight"),
+            ("spacing", "spacing"),
+            ("chance", "chance"),
+            ("span", "propSize"),
+        ] {
+            if let Some(n) = variants[name].as_i64() {
+                w.values.insert(key.into(), n.clamp(-180, 180) as i32);
+            }
+        }
+        if t["weather"]["spread"] == true {
+            w.values.insert("spreadGrowth".into(), 1);
+        }
+        if t["platform"]["autoCollider"] == true {
+            w.values.insert("trace".into(), 1);
+        }
+        for (name, key, scale) in [("buildup", "buildup", 1.), ("windSpeed", "windSpeed", 100.)] {
+            if let Some(v) = t["weather"][name].as_f64() {
+                w.values
+                    .insert(key.into(), (v * scale).round().clamp(0., 500.) as i32);
+            }
+        }
         w.mask = bitmap(&t["motionMask"], self.size).unwrap_or_default();
         w.sequence = t["sequence"]
             .as_array()
@@ -776,7 +814,7 @@ impl Project {
                     .as_bool()
                     .map(i32::from)
                     .unwrap_or(num(v, key, 0).clamp(-100, 0xffffff) as i32);
-                if a != 0 || matches!(key,"collision"|"flowX"|"playChance") && v[key].is_number() {
+                if a != 0 || matches!(key,"collision"|"flowX"|"playChance"|"density"|"ambientColor"|"glowInk"|"rail"|"left"|"right") && v[key].is_number() {
                     s.effects.insert(key.to_owned(), a);
                 }
             }

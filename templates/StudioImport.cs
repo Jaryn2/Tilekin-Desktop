@@ -8,11 +8,13 @@ using System.Linq;
 namespace TilekinDesktop {
     public static class StudioImport {
         [System.Serializable] public class Data {
-            public int size, ppu, frames, fps, spread;
+            public int size, ppu, frames, fps, spread, w, h, active=100;
+            public int[] ids;
+            public bool split;
             public uint seed;
             public bool flow;
             public int flowX, flowY, phase, delay, playChance=100;
-            public bool random;
+            public bool random, vary=true;
             public string view;
             public int[] timeline, lookup, shapes, weights, hollow, automatic;
             public int collision, rules, patch, offset;
@@ -50,6 +52,30 @@ namespace TilekinDesktop {
         static void Standard() { BuildStandard(AssetDatabase.GetAssetPath(Selection.activeObject)); }
         public static void Build(string path) { Create(path,false); }
         public static string BuildStandard(string path) { return Create(path,true); }
+        // Coalesce vertical runs of identical spans. Cutouts and separate islands survive.
+        public static List<Vector2[]> Trace(Color32[] pixels,int stride,int left,int bottom,int n) {
+            var paths=new List<Vector2[]>();var prior=new Dictionary<int,Vector2[]>();
+            float half=n*.5f;
+            for(int y=0;y<n;y++){
+                var next=new Dictionary<int,Vector2[]>();
+                int start=left+(bottom+y)*stride;
+                for(int x=0;x<n;){
+                    if(pixels[start+x].a<128){x++;continue;}
+                    int l=x;
+                    while(x<n && pixels[start+x].a>=128)x++;
+                    int key=l*(n+1)+x;
+                    if(!prior.TryGetValue(key,out var rect)){
+                        rect=new[]{new Vector2(l-half,y-half),new Vector2(x-half,y-half),Vector2.zero,Vector2.zero};
+                        paths.Add(rect);
+                    }
+                    rect[2]=new Vector2(x-half,y+1-half);
+                    rect[3]=new Vector2(l-half,y+1-half);
+                    next[key]=rect;
+                }
+                prior=next;
+            }
+            return paths;
+        }
         static Sprite[] Slice(string image,Data d) {
             var ti=(TextureImporter)AssetImporter.GetAtPath(image);
             if(!ti||d.frames<1||d.frames>16||d.size<8||d.size>64)throw new System.ArgumentException("Invalid Tilekin atlas.");
@@ -77,10 +103,22 @@ namespace TilekinDesktop {
                 for(int i=0;i<points.Length;i++)points[i]=new Vector2(d.polygon[2*i]-.5f,d.polygon[2*i+1]-.5f)*d.size;
                 paths.Add(points);
             }
+            Color32[] pixels=null;
+            if(d.world!=null && d.world.trace){
+                var source=new Texture2D(2,2);
+                try {
+                    if(!source.LoadImage(File.ReadAllBytes(image)) || source.width!=8*d.size || source.height!=8*d.size*d.frames)
+                        throw new IOException("Unexpected terrain atlas dimensions.");
+                    pixels=source.GetPixels32();
+                } finally {Object.DestroyImmediate(source);}
+            }
             for(int i=0;i<rects.Count;i++){
                 int k=i%64;
                 bool inherit=d.shapes==null||k>=d.shapes.Length||d.shapes[k]==0;
-                physics.SetOutlines(rects[i].spriteID,k<56&&inherit?paths:new List<Vector2[]>());
+                var shape=k<56&&inherit?paths:new List<Vector2[]>();
+                if(pixels!=null && (inherit && k<56 || !inherit && d.shapes[k]==3))
+                    shape=Trace(pixels,8*d.size,(int)rects[i].rect.x,(int)rects[i].rect.y,d.size);
+                physics.SetOutlines(rects[i].spriteID,shape);
             }
             provider.Apply();ti.SaveAndReimport();
             var sprites=AssetDatabase.LoadAllAssetsAtPath(image).OfType<Sprite>().ToDictionary(s=>s.name);
@@ -100,6 +138,12 @@ namespace TilekinDesktop {
                 image=dir+"Atlas.png";
             }
             var sprites=Slice(image,d);
+            if(d.world!=null&&d.world.trace)d.collision=2;
+            var bank=new List<Sprite>();
+            if(!standard && d.world!=null && d.world.seasonArt){
+                for(int phase=1;phase<16;phase++)bank.AddRange(Slice(dir+"Seasons/Phase"+phase.ToString("00")+".png",d));
+            }
+            StudioTerrain familyRoot=null;
             var root=new GameObject("Studio Palette",typeof(Grid));
             if(d.view=="iso") root.GetComponent<Grid>().cellLayout=GridLayout.CellLayout.Isometric;
             var child=new GameObject("Terrain",typeof(Tilemap),typeof(TilemapRenderer));
@@ -125,12 +169,15 @@ namespace TilekinDesktop {
                     if(k<0) {
                         foreach(var s in AssetDatabase.LoadAllAssetsAtPath(asset).OfType<Sprite>()) Object.DestroyImmediate(s,true);
                     }
+                    if(k<0)familyRoot=t;
+                    t.family=familyRoot;
+                    t.phases=k<0?bank.ToArray():System.Array.Empty<Sprite>();
                     t.fixedIndex=k;t.atlas=sprites;t.timeline=d.timeline;t.lookup=d.lookup;t.fps=d.fps;
-                    t.world=d.world;t.flow=d.flow;t.flowX=d.flowX;t.flowY=d.flowY;t.phase=d.phase;t.delay=d.delay;t.playChance=d.playChance;
+                    t.world=d.world;t.flow=d.flow;t.flowX=d.flowX;t.flowY=d.flowY;t.phase=d.phase;t.delay=d.delay;t.playChance=d.playChance;t.active=d.active;
                     t.seed=d.seed;t.spread=d.spread;t.randomStart=d.random;
                     t.collision=d.collision;t.shapes=d.shapes;t.weights=d.weights;
                     t.separate=d.separate;t.diagonal=d.diagonal;t.patch=d.patch;t.offset=d.offset;
-                    t.custom=d.rules==0?null:d.custom;t.freeze=d.freeze;t.fixedFill=d.rules!=0&&d.fixedFill;t.only=d.rules!=0&&d.only;
+                    t.custom=d.rules==0?null:d.custom;t.freeze=d.freeze;t.fixedFill=!d.vary||(d.rules!=0&&d.fixedFill);t.only=d.rules!=0&&d.only;
                     EditorUtility.SetDirty(t);
                     if(k<0) {
                         map.SetTile(new Vector3Int(0,2,0),t);
@@ -138,10 +185,10 @@ namespace TilekinDesktop {
                             string rulePath=dir+"Rules.asset";
                             var rules=AssetDatabase.LoadAssetAtPath<StudioTerrain>(rulePath);
                             if(!rules) { rules=ScriptableObject.CreateInstance<StudioTerrain>();AssetDatabase.CreateAsset(rules,rulePath); }
-                            EditorUtility.CopySerialized(t,rules);rules.name="Rules";EditorUtility.SetDirty(rules);
+                            EditorUtility.CopySerialized(t,rules);rules.name="Rules";rules.phases=System.Array.Empty<Sprite>();EditorUtility.SetDirty(rules);
                             map.SetTile(new Vector3Int(2,2,0),rules);
                             if(d.automatic!=null && d.automatic.Length==256) {
-                                t.lookup=d.automatic;t.custom=null;t.freeze=false;t.fixedFill=false;t.only=false;
+                                t.lookup=d.automatic;t.custom=null;t.freeze=false;t.fixedFill=!d.vary;t.only=false;
                             }
                         }
                     } else Place(map,t,d,k);
@@ -156,6 +203,7 @@ namespace TilekinDesktop {
                         EditorUtility.SetDirty(brush);map.SetTile(new Vector3Int(i,4,0),brush);
                     }
                 }
+                if(!standard && d.split)BuildMap(dir,d,familyRoot);
                 string palette=dir+"Studio Palette.prefab";
                 AssetDatabase.SaveAssets();
                 var prefab=PrefabUtility.SaveAsPrefabAsset(root,palette);
@@ -165,6 +213,32 @@ namespace TilekinDesktop {
                 }
                 AssetDatabase.SaveAssets();AssetDatabase.ImportAsset(palette);return palette;
             } finally { Object.DestroyImmediate(root); }
+        }
+        static void BuildMap(string dir,Data d,StudioTerrain brush){
+            if(d.w<1||d.h<1||d.w>128||d.h>128||d.ids?.Length!=d.w*d.h||d.ids.Any(k=>k<0||k>=64))
+                throw new IOException("Invalid sample map.");
+            var grid=new GameObject("Studio Map",typeof(Grid));
+            try{
+                if(d.view=="iso")grid.GetComponent<Grid>().cellLayout=GridLayout.CellLayout.Isometric;
+                Tilemap Layer(string name,int order){
+                    var obj=new GameObject(name,typeof(Tilemap),typeof(TilemapRenderer));
+                    obj.transform.SetParent(grid.transform,false);
+                    obj.GetComponent<TilemapRenderer>().sortingOrder=order;
+                    return obj.GetComponent<Tilemap>();
+                }
+                var back=Layer("Background",-1);
+                var front=Layer("Terrain",0);
+                Layer("Details",1);
+                var ground=Enumerable.Range(56,8).Select(k=>AssetDatabase.LoadAssetAtPath<StudioTerrain>(dir+"Cell"+k+".asset")).ToArray();
+                var tile=d.rules!=0?AssetDatabase.LoadAssetAtPath<StudioTerrain>(dir+"Rules.asset"):brush;
+                for(int i=0;i<d.ids.Length;i++){
+                    var p=new Vector3Int(i%d.w,d.h-1-i/d.w,0);
+                    back.SetTile(p,ground[StudioTerrain.Hash(p.x,p.y,d.seed)%8]);
+                    if(d.ids[i]<56)front.SetTile(p,tile);
+                }
+                front.gameObject.AddComponent<StudioWorld>().brush=brush;
+                PrefabUtility.SaveAsPrefabAsset(grid,dir+"Studio Map.prefab");
+            }finally{Object.DestroyImmediate(grid);}
         }
         static void Place(Tilemap map,TileBase tile,Data d,int k) {
             if(d.useHollow && d.hollow?.Length==160) {

@@ -77,7 +77,10 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
   }
 
   function go(k: string) {
-    if(k==="Advanced"){setMode("Advanced");return}
+    if (k === "Advanced") {
+      setMode("Advanced");
+      return;
+    }
     section(k);
     setMode("Workshop");
     teach(-1);
@@ -1027,7 +1030,7 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
         {linked ? (
           <button onClick={() => show("Connect")}>Local session active</button>
         ) : (
-          <span>{live.on ? "Sync on · " : ""}Tilekin Studio · 0.4 preview</span>
+          <span>{live.on ? "Sync on · " : ""}Tilekin Studio · 0.5 preview</span>
         )}
       </footer>
       {busy && (

@@ -115,6 +115,14 @@ try {
   }
   await t.setViewportSize({ width: 1340, height: 825 });
   const waitForDraft = () => t.waitForTimeout(420);
+  if (process.env.SCENES_ONLY) {
+    const { sceneChecks, courses } = await import("./scenes.mjs");
+    await courses(t, click);
+    await sceneChecks(t, click, waitForDraft, () => draft, errors);
+    await b.close();
+    server.close();
+    process.exit(0);
+  }
   const makerValue = async (label, v) =>
     t.getByRole("slider", { name: label, exact: true }).fill(String(v));
   const original = await t

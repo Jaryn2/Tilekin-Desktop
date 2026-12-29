@@ -1,3 +1,4 @@
+import { scenery } from "./scenes";
 import { flood } from "./studio";
 import React, { useRef, useState, useEffect } from "react";
 import { type Project, type Preview, color, api } from "./model";
@@ -356,6 +357,7 @@ export function Stage({
       h = tile ? 1 : sheet ? 8 : r.h;
     const scale = Math.min(n, 2 * Math.floor(1024 / Math.max(w, h))),
       iso = r.view === "iso" && !sheet;
+    const paintProps = scenery(r);
     c.width = iso ? ((w + h) * scale) / 2 : w * scale;
     c.height = iso ? c.width : h * scale;
     ctx.imageSmoothingEnabled = false;
@@ -430,6 +432,20 @@ export function Stage({
             } else ctx.strokeRect(left + 0.5, top + 0.5, scale - 1, scale - 1);
           }
         }
+        if (!sheet && !tile)
+          r.cells.forEach((occupied, j) => {
+            if (!occupied) return;
+            const x = j % w,
+              y = Math.floor(j / w);
+            paintProps(
+              ctx,
+              j,
+              iso ? ((h - 1 + x - y) * scale) / 2 : x * scale,
+              iso ? ((x + y) * scale) / 2 : y * scale,
+              scale,
+              0,
+            );
+          });
       }
       if (playing) raf = requestAnimationFrame(draw);
     }
