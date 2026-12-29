@@ -1,8 +1,12 @@
-# Tilekin Studio 0.5.0 · Desktop verification
+# Tilekin Studio 0.5.1 · Desktop verification
 
-[Release files](https://github.com/Jaryn2/Tilekin-Desktop/releases/tag/v0.5.0) · [Feature checklist](FEATURES.md) · [Testing instructions](ADVANCED.md)
+[Release files](https://github.com/Jaryn2/Tilekin-Desktop/releases/tag/v0.5.1) · [Feature checklist](FEATURES.md) · [Testing instructions](ADVANCED.md)
 
-## Packages
+## 0.5.1 packages
+
+The [release](https://github.com/Jaryn2/Tilekin-Desktop/releases/tag/v0.5.1) includes the installer verification report for this build. The engine checks below describe the export fixes included in 0.5.1.
+
+## Previous packages · 0.5.0
 
 The Windows and Linux packages came from tag v0.5.0 at aa5e711. The Mac image was built from 6739209. The change between those revisions only added installer checks and pinned test checkouts. Desktop uses a Rust application and a bundled native renderer. The installer includes both programs.
 
@@ -38,7 +42,7 @@ Local REST, MCP over standard input, and MCP loopback passed. A separate signed-
 
 ## Desktop export checks after 0.5.0
 
-The results below apply to the updated source on main. The release installers above are unchanged. [Repeat these checks](tests/engines/README.md) using a disposable fixture. All 11 export folders include the shared atlas and metadata.
+These results cover the export changes in 0.5.1. [Repeat these checks](tests/engines/README.md) using a disposable fixture. All 11 export folders include the shared atlas and metadata.
 
 | Destination | Evidence | Boundary |
 |---|---|---|

@@ -1,4 +1,4 @@
-# Tilekin Studio 0.5.0 preview
+# Tilekin Studio 0.5.1 preview
 
 Standalone Rust and Tauri desktop editor with a React and TypeScript interface. It runs without a game engine. The Unity package remains a separate product. Studio never discovers, updates or installs into existing game projects automatically.
 
@@ -6,18 +6,18 @@ Standalone Rust and Tauri desktop editor with a React and TypeScript interface. 
 
 | Platform | File |
 |---|---|
-| Windows x64 | [Setup EXE](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.5.0/Tilekin-Studio-0.5.0-Windows-x64-Setup.exe) |
-| Mac with Apple Silicon | [Disk image](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.5.0/Tilekin-Studio-0.5.0-Mac-Apple-Silicon.dmg) |
-| Ubuntu 24.04 x64 | [DEB package](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.5.0/Tilekin-Studio-0.5.0-Linux-amd64.deb) |
-| Fedora 45 x64 | [RPM package](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.5.0/Tilekin-Studio-0.5.0-Linux-x86_64.rpm) |
+| Windows x64 | [Setup EXE](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.5.1/Tilekin-Studio-0.5.1-Windows-x64-Setup.exe) |
+| Mac with Apple Silicon | [Disk image](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.5.1/Tilekin-Studio-0.5.1-Mac-Apple-Silicon.dmg) |
+| Ubuntu 24.04 x64 | [DEB package](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.5.1/Tilekin-Studio-0.5.1-Linux-amd64.deb) |
+| Fedora 45 x64 | [RPM package](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.5.1/Tilekin-Studio-0.5.1-Linux-x86_64.rpm) |
 
-[Guide and sample projects](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.5.0/Tilekin-Studio-0.5.0-Guide-and-Samples.zip) · [Checksums](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.5.0/Tilekin-Studio-0.5.0-SHA256.txt) · [Verification report](https://github.com/Jaryn2/Tilekin-Desktop/blob/main/VERIFICATION.md)
+[Guide and sample projects](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.5.1/Tilekin-Studio-0.5.1-Guide-and-Samples.zip) · [Checksums](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.5.1/Tilekin-Studio-0.5.1-SHA256.txt) · [Verification report](https://github.com/Jaryn2/Tilekin-Desktop/blob/main/VERIFICATION.md)
 
 Save a copy of your projects before upgrading. Windows and Linux packages are unsigned. The Apple Silicon app has a local signature without Apple notarization.
 
-## Export fixes on main
+## Export fixes in 0.5.1
 
-The downloads above contain 0.5.0. Build from main for the updated exports. Regenerate your engine folder from a saved project and keep a copy of any changes you made to generated files.
+To use the fixes with an existing project, regenerate your engine folder from a saved project and keep a copy of any changes you made to generated files.
 
 - **GDevelop** uses Animated.json with Animated.png for motion. Pair Static.json with Atlas.png for a still map.
 - **RPG Maker** B IDs 1–64 now follow the left bank in rows of eight. If you placed tiles using an earlier sheet, check your maps before replacing it.
@@ -50,8 +50,8 @@ Save any open project and close the previous copy first. Studio keeps one local 
 
 | Distribution | Install | Remove |
 | --- | --- | --- |
-| Ubuntu 24.04 | `sudo apt install ./Tilekin-Studio-0.5.0-Linux-amd64.deb` | `sudo apt remove tilekin-studio` |
-| Fedora 45 | `sudo dnf install ./Tilekin-Studio-0.5.0-Linux-x86_64.rpm` | `sudo dnf remove tilekin-studio` |
+| Ubuntu 24.04 | `sudo apt install ./Tilekin-Studio-0.5.1-Linux-amd64.deb` | `sudo apt remove tilekin-studio` |
+| Fedora 45 | `sudo dnf install ./Tilekin-Studio-0.5.1-Linux-x86_64.rpm` | `sudo dnf remove tilekin-studio` |
 
 Open Tilekin Studio from the applications menu or run `tilekin-studio` as your regular user. The packages require glibc 2.39 or newer and WebKitGTK 4.1.
 

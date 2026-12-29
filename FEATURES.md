@@ -1,4 +1,4 @@
-# Tilekin Studio 0.5.0 · permanent feature checklist
+# Tilekin Studio 0.5.1 · permanent feature checklist
 
 This inventory belongs to Desktop. A checked item means the feature has an implementation. Tests are listed by area. A check does not certify every combination, macOS dialog or target engine. Run python3 scripts/checklist.py --check after making changes. Update the inventory in ui/features.json and the evidence in scripts/checklist.py, then regenerate this file.
 

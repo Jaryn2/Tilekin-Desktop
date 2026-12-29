@@ -34,7 +34,7 @@ try {
     }
   }
   if (!(Test-Path (Join-Path $dir 'tilekin-weave.exe'))) { throw 'Advanced renderer missing.' }
-  foreach ($probe in 'samples', 'roundtrip', 'settings') {
+  foreach ($probe in 'samples', 'roundtrip', 'settings', 'adapter_pixels') {
     python -X utf8 "tests/$probe.py" "$exe"
     if ($LASTEXITCODE) { throw "Installed application failed $probe." }
   }

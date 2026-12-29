@@ -32,6 +32,9 @@ print("Visible editor window verified")
 app.terminate()
 SWIFT
 python tests/files.py "$exe"
+if [[ "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" == "$(python -c 'import json; print(json.load(open("tauri.conf.json"))["version"])')" ]]; then
+  python tests/adapter_pixels.py "$exe"
+fi
 python tests/protocol.py "$exe"
 python tests/samples.py "$exe"
 python tests/roundtrip.py "$exe"

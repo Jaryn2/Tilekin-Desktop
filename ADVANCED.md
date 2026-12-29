@@ -1,4 +1,4 @@
-# Tilekin Studio Desktop 0.5.0
+# Tilekin Studio Desktop 0.5.1
 
 ## Try a fully editable set
 

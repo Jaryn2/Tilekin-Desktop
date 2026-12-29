@@ -44,6 +44,7 @@ case "$1" in
     python3 tests/roundtrip.py "$exe"
     python3 tests/settings.py "$exe"
     python3 tests/files.py "$exe"
+    python3 tests/adapter_pixels.py "$exe"
     timeout 90 python3 tests/protocol.py "$exe"
     export GDK_BACKEND=x11 LIBGL_ALWAYS_SOFTWARE=1
     dbus-run-session -- bash "$0" window
