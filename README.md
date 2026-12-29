@@ -8,6 +8,8 @@ Standalone Rust and Tauri desktop editor with a React and TypeScript interface. 
 | --- | --- | --- |
 | Windows x64 | [Windows setup (.exe)](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.1.0/Tilekin-Studio-0.1.0-Windows-x64-Setup.exe) | [Windows quick start](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.1.0/Tilekin-Windows-Quick-Start.html) |
 | Mac with Apple Silicon | [Mac disk image (.dmg)](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.1.0/Tilekin-Studio-0.1.0-Mac-Apple-Silicon.dmg) | [Mac quick start](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.1.0/Tilekin-Mac-Quick-Start.html) |
+| Ubuntu 24.04 x64 | [Ubuntu package (.deb)](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.1.0/Tilekin-Studio-0.1.0-Linux-amd64.deb) | [Linux quick start](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.1.0/Tilekin-Linux-Quick-Start.html) |
+| Fedora 45 x64 | [Fedora package (.rpm)](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.1.0/Tilekin-Studio-0.1.0-Linux-x86_64.rpm) | [Linux quick start](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.1.0/Tilekin-Linux-Quick-Start.html) |
 
 [Example project and exports](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.1.0/Tilekin-Studio-0.1.0-Samples.zip) · [All release files and checksums](https://github.com/Jaryn2/Tilekin-Desktop/releases/tag/v0.1.0)
 
@@ -22,6 +24,15 @@ Save any open project and close the previous copy first. Studio keeps one local 
 **Windows x64** — Run the setup executable and open Tilekin Studio from Start. Setup may need internet access to install Microsoft Edge WebView2. This preview is unsigned and Windows may display an unknown publisher warning. To remove it, close Studio and uninstall it from Apps in Windows Settings.
 
 **Apple Silicon** — Open the disk image, drag Tilekin Studio to Applications, eject the image and launch the copy. This is an ad-hoc signed test build without Apple notarization. A copy transferred to a different Mac may trigger a macOS warning.
+
+**Linux x64** — Download one unsigned preview package. Open a terminal in its folder and run the command for your distribution. Your package manager handles dependencies.
+
+| Distribution | Install | Remove |
+| --- | --- | --- |
+| Ubuntu 24.04 | `sudo apt install ./Tilekin-Studio-0.1.0-Linux-amd64.deb` | `sudo apt remove tilekin-studio` |
+| Fedora 45 | `sudo dnf install ./Tilekin-Studio-0.1.0-Linux-x86_64.rpm` | `sudo dnf remove tilekin-studio` |
+
+Open Tilekin Studio from the applications menu or run `tilekin-studio` as your regular user. The packages require glibc 2.39 or newer and WebKitGTK 4.1.
 
 ## Make your first tileset
 
@@ -94,7 +105,7 @@ cargo build --release --locked
 npm run desktop -- --bundles app
 ```
 
-The last command builds a macOS bundle. For a locally signed Mac DMG, install dmgbuild 2.0.0 in a Python virtual environment and run `python3 scripts/macos.py Studio.dmg` on macOS after bundling. On Windows or Linux use `npm run desktop` for host packages. The desktop workflow can be run manually or triggered by pushing a tag matching `studio-v*`. The Mac preview was built locally on Apple Silicon. The [Windows installer workflow](.github/workflows/windows.yml) takes a desktop release tag such as `v0.1.0`, builds an x64 NSIS installer and tests it on a fresh Windows runner. It produces an artifact for review. Publishing to a release is a separate step.
+The last command builds a macOS bundle. For a locally signed Mac DMG, install dmgbuild 2.0.0 in a Python virtual environment and run `python3 scripts/macos.py Studio.dmg` on macOS after bundling. On Windows or Linux use `npm run desktop` for host packages. The desktop workflow can be run manually or triggered by pushing a tag matching `studio-v*`. The Mac preview was built locally on Apple Silicon. The [Windows installer workflow](.github/workflows/windows.yml) takes a desktop release tag such as `v0.1.0`, builds an x64 NSIS installer and tests it on a fresh Windows runner. It produces an artifact for review. The [Linux installer workflow](.github/workflows/linux.yml) builds DEB and RPM packages from a release tag, then tests them on Ubuntu and Fedora. Publishing to a release is a separate step.
 
 ### Recheck the build
 

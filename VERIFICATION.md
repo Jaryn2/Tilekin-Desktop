@@ -1,6 +1,19 @@
 # Tilekin Studio 0.1.0 · Desktop test report
 
-Windows x64 and Apple Silicon builds are available for testing. This is a standalone preview. Full feature parity with every Tilekin Unity tool and public store distribution remain outside this build.
+Linux x64, Windows x64 and Apple Silicon builds are available for testing. This is a standalone preview. Full feature parity with every Tilekin Unity tool and public store distribution remain outside this build.
+
+## Linux x64 installers
+
+[GitHub Actions run 52472301877](https://github.com/Jaryn2/Tilekin-Desktop/actions/runs/52472301877) built both packages from tag `v0.1.0` at `812085e`. Eight Rust tests passed. The optional signed-in Codex test was skipped.
+
+| Environment | Installer | Result |
+| --- | --- | --- |
+| Ubuntu 24.04 runner | DEB with APT | Installed, launched, passed file and API tests, removed |
+| Fedora 45 container | RPM with DNF | Installed, launched, passed file and API tests, removed |
+
+Both checks validated the application menu entry and ran the installed editor as a regular user. Screenshots from virtual X11 displays showed the Clover Cay map, terrain library and animation timeline. The installed executables generated files for the ten engine destinations and Universal, passed file checks and responded to MCP and REST requests. These tests did not import the files into each engine on Linux.
+
+The packages are unsigned. Testing used software rendering. Wayland, hardware acceleration, native file dialogs, other distributions and ARM devices remain untested.
 
 ## Windows x64 installer
 
@@ -40,4 +53,4 @@ This unsigned preview has not been manually tested on Windows 10 or 11. The auto
 | RPG Maker MZ | Generated B, A5, A1 and A2 sheets. Verified the reserved first B cell and dimensions. | Editor import, quadrant seams and three-step A1 motion. Conversion is approximate. |
 | Universal | Independently parsed Tiled map dimensions, IDs, timing, GIF frame count, Aseprite chunks and pixel buffers, and 256 individual PNG files. | Visual inspection in Aseprite and additional map editors. |
 
-The ten engine profiles have different capabilities. Use a disposable project for a first import. Projection and timing support depend on the target editor. The Mac app binary is arm64 and locally ad-hoc signed. Apple Developer ID signing and notarization were unavailable. Linux and Intel Mac installations remain untested.
+The ten engine profiles have different capabilities. Use a disposable project for a first import. Projection and timing support depend on the target editor. The Mac app binary is arm64 and locally ad-hoc signed. Apple Developer ID signing and notarization were unavailable. Intel Mac installation remains untested.
