@@ -4,28 +4,28 @@ Standalone Rust and Tauri desktop editor with a React and TypeScript interface. 
 
 [Advanced editor and verification](ADVANCED.md) · [Willow Inlet sample](Samples/Willow%20Inlet.tilekin) · [0.3 guide](PREVIEW-03.md) · [Permanent feature checklist](FEATURES.md) · [Try Ember Quay](Samples/Ember%20Quay.tilekin) · [Plan](PLAN-03.md)
 
-## New in the 0.6 source preview
+## Download 0.6.0
+
+[All release files](https://github.com/Jaryn2/Tilekin-Desktop/releases/tag/v0.6.0) · [Download the offline demo and checklist](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.6.0/Tilekin-Studio-0.6.0-Engineering.html)
+
+| Platform | File |
+|---|---|
+| Windows x64 | [Setup EXE](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.6.0/Tilekin-Studio-0.6.0-Windows-x64-Setup.exe) |
+| Mac with Apple Silicon | [Disk image](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.6.0/Tilekin-Studio-0.6.0-Mac-Apple-Silicon.dmg) |
+| Ubuntu 24.04 x64 | [DEB package](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.6.0/Tilekin-Studio-0.6.0-Linux-amd64.deb) |
+| Fedora 45 x64 | [RPM package](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.6.0/Tilekin-Studio-0.6.0-Linux-x86_64.rpm) |
+
+[Guide and sample projects](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.6.0/Tilekin-Studio-0.6.0-Guide-and-Samples.zip) · [Checksums](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.6.0/Tilekin-Studio-0.6.0-SHA256.txt) · [Verification report](https://github.com/Jaryn2/Tilekin-Desktop/blob/main/VERIFICATION.md)
+
+Save a copy of your projects before upgrading. Windows and Linux packages are unsigned. The Apple Silicon app has a local signature without Apple notarization.
+
+## New in the 0.6.0 preview
 
 Press **⌘ K** or **Ctrl K** to find a tool. Try **Terrain solver** for a coastline, **Connected worlds** for a route or **Material graph** for a source tile. Use **Project health**, **Seam repair** and **Export inspector** before exporting. Open **Workspace** for layout and accessibility preferences.
 
 [Engineering guide and diagrams](docs/engineering/README.md) · [200 implementation criteria](ENGINEERING-PLAN.md) · [Plugin examples](examples/plugins/README.md) · [Offline algorithm demo](docs/engineering/index.html)
 
 ![Desktop data flow](docs/engineering/architecture.svg)
-
-## Previous downloads · 0.5.1
-
-These downloads predate the 0.6 tools. Build the current source to try them.
-
-| Platform | File |
-|---|---|
-| Windows x64 | [Setup EXE](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.5.1/Tilekin-Studio-0.5.1-Windows-x64-Setup.exe) |
-| Mac with Apple Silicon | [Disk image](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.5.1/Tilekin-Studio-0.5.1-Mac-Apple-Silicon.dmg) |
-| Ubuntu 24.04 x64 | [DEB package](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.5.1/Tilekin-Studio-0.5.1-Linux-amd64.deb) |
-| Fedora 45 x64 | [RPM package](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.5.1/Tilekin-Studio-0.5.1-Linux-x86_64.rpm) |
-
-[Guide and sample projects](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.5.1/Tilekin-Studio-0.5.1-Guide-and-Samples.zip) · [Checksums](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.5.1/Tilekin-Studio-0.5.1-SHA256.txt) · [Verification report](https://github.com/Jaryn2/Tilekin-Desktop/blob/main/VERIFICATION.md)
-
-Save a copy of your projects before upgrading. Windows and Linux packages are unsigned. The Apple Silicon app has a local signature without Apple notarization.
 
 ## Export fixes in 0.5.1
 
@@ -62,8 +62,8 @@ Save any open project and close the previous copy first. Studio keeps one local 
 
 | Distribution | Install | Remove |
 | --- | --- | --- |
-| Ubuntu 24.04 | `sudo apt install ./Tilekin-Studio-0.5.1-Linux-amd64.deb` | `sudo apt remove tilekin-studio` |
-| Fedora 45 | `sudo dnf install ./Tilekin-Studio-0.5.1-Linux-x86_64.rpm` | `sudo dnf remove tilekin-studio` |
+| Ubuntu 24.04 | `sudo apt install ./Tilekin-Studio-0.6.0-Linux-amd64.deb` | `sudo apt remove tilekin-studio` |
+| Fedora 45 | `sudo dnf install ./Tilekin-Studio-0.6.0-Linux-x86_64.rpm` | `sudo dnf remove tilekin-studio` |
 
 Open Tilekin Studio from the applications menu or run `tilekin-studio` as your regular user. The packages require glibc 2.39 or newer and WebKitGTK 4.1.
 

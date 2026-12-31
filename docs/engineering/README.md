@@ -90,7 +90,7 @@ The [engineering plan](../../ENGINEERING-PLAN.md) numbers 200 implementation cri
 | 10, 12, 18, 20 | All ten adapter folders plus Universal, deliberately broken fixture, representative inspector, health and timing checks |
 | 11, 15, 16, 17 | Keyboard command search, layout save and restore, 13 tools at 320, 680 and 1,280 px, automated axe checks at 1,280 px |
 
-The browser harness uses real Rust RPC for rendering, validation, plugins and benchmarks. It substitutes native dialogs and persistence for project files. It uses real IndexedDB for branches. Browser checks do not establish screen-reader usability or visual parity in every system webview. Native checks included Mac installation media, 1,066 reference sheets, 717 layer choices, 90 Advanced settings and 44 Workshop pairs. GDevelop and RPG Maker MV runtime probes supplement file checks. Other native engine editors, Windows and Linux builds, a hosted multiuser service and Apple notarization are outside this run.
+The browser harness uses real Rust RPC for rendering, validation, plugins and benchmarks. It substitutes native dialogs and persistence for project files. It uses real IndexedDB for branches. Browser checks do not establish screen-reader usability or visual parity in every system webview. Native checks included Mac installation media, 1,066 reference sheets, 717 layer choices, 90 Advanced settings and 44 Workshop pairs. GDevelop and RPG Maker MV runtime probes supplement file checks. See the [release verification report](../../VERIFICATION.md) for the Windows, Linux and Mac installer checks. The development tests above exclude other native engine editors, a hosted multiuser service and Apple notarization.
 
 ## Reproduce from the repository root
 

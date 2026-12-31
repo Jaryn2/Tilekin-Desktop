@@ -1,4 +1,34 @@
-# Tilekin Studio 0.5.1 · Desktop verification
+# Tilekin Studio Desktop 0.6.0 · Verification
+
+[Public downloads](https://github.com/Jaryn2/Tilekin-Desktop/releases/tag/v0.6.0) · [Tagged source](https://github.com/Jaryn2/Tilekin-Desktop/tree/v0.6.0) · [Engineering checks](https://github.com/Jaryn2/Tilekin-Desktop/blob/main/docs/engineering/README.md)
+
+The installers were built from [edc3c5b](https://github.com/Jaryn2/Tilekin-Desktop/commit/edc3c5be57141b237e3f07a28876db61a9252b0b). The standalone editor includes a native renderer and its own Advanced rendering sidecar.
+
+| Installer | Checks |
+| --- | --- |
+| [Windows x64](https://github.com/Jaryn2/Tilekin-Desktop/actions/runs/53011607561) | Clean NSIS installation, responsive editor window, Advanced renderer, samples, project round trips, settings, export pixels, file and protocol tests, uninstall |
+| [Ubuntu 24.04 x64](https://github.com/Jaryn2/Tilekin-Desktop/actions/runs/53011611356) | APT installation, desktop entry, graphical launch under Xvfb, installed application tests, uninstall |
+| [Fedora 45 x64](https://github.com/Jaryn2/Tilekin-Desktop/actions/runs/53011611356) | DNF installation in a Fedora container, unprivileged graphical launch under Xvfb, installed application tests, uninstall |
+| Apple Silicon | Downloaded the staged DMG from GitHub, compared bytes, verified the signature, mounted and copied the app to an isolated folder, ejected the image and verified a visible editor window |
+
+The Mac installer also passed 1,066 reference sheet comparisons, 717 layer selections, 90 Advanced settings and 44 Workshop checks. Browser tests used the installed Rust executable with simulated native dialogs. They covered concurrent grid edits, branch conflicts, history, accessibility checks and responsive layouts.
+
+The installed Mac application exported ten engine folders plus Universal. Tests included Godot, Phaser, GDevelop, Defold, Bevy, Tiled and RPG Maker MV runtime or rendering checks. Construct used a mock. GameMaker syntax and files, Unreal grid data and Unity export files were checked without certifying those editors. Simulated playback can differ from native rendering. See the engineering guide for limitations.
+
+Windows and Linux installers are unsigned. The Mac build uses an ad hoc signature without notarization.
+
+### Installer checksums
+
+| Asset | Bytes | SHA-256 |
+| --- | ---: | --- |
+| Tilekin-Studio-0.6.0-Windows-x64-Setup.exe | 13,079,438 | `b1d6599834f38fb6a10f5da783e3e8ea0b8b3b77d710f8732d2199e9579074f4` |
+| Tilekin-Studio-0.6.0-Mac-Apple-Silicon.dmg | 14,480,384 | `3b37e0c48a445ffdc4a8a343fabc4d266ee9789a2ffc86aa69b02f1a2f7cd441` |
+| Tilekin-Studio-0.6.0-Linux-amd64.deb | 16,775,044 | `6b68c6f81fbf5d7655926ba02fb01e44a731c4e0d9f04ad65f1663c3a0cd0dfb` |
+| Tilekin-Studio-0.6.0-Linux-x86_64.rpm | 16,781,558 | `dcc7e0658c09e2dbc8a4c0b2b50f31cabc9f350c039cc85ba5cc5aa330d7320d` |
+
+All ten public release attachments were downloaded from GitHub and matched the staged files byte for byte. The [SHA-256 manifest](https://github.com/Jaryn2/Tilekin-Desktop/releases/download/v0.6.0/Tilekin-Studio-0.6.0-SHA256.txt) covers the other nine files. The [additional macOS runner check](https://github.com/Jaryn2/Tilekin-Desktop/actions/runs/53011652782) tracks the same disk image by digest.
+
+## Earlier releases
 
 [Release files](https://github.com/Jaryn2/Tilekin-Desktop/releases/tag/v0.5.1) · [Feature checklist](FEATURES.md) · [Testing instructions](ADVANCED.md)
 
