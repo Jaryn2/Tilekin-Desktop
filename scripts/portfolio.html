@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tilekin Studio · From pixels to playable maps</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #0a111a;
+      color: #eff6ff;
+      font:
+        16px/1.6 system-ui,
+        sans-serif;
+      --sea: #90e4c4;
+      --line: #2b3b4c;
+      color-scheme: dark;
+    }
+    main,
+    header {
+      max-width: 1180px;
+      margin: auto;
+      padding: 0 30px;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      padding-block: 24px;
+      border-bottom: 1px solid var(--line);
+    }
+    nav,
+    .controls {
+      display: flex;
+      gap: 18px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    nav a {
+      color: #c3d0d8;
+      text-decoration: none;
+    }
+    nav a:hover {
+      text-decoration: underline;
+    }
+    b,
+    small {
+      color: var(--sea);
+    }
+    small {
+      font:
+        bold 13px ui-monospace,
+        monospace;
+      letter-spacing: 1.6px;
+    }
+    section {
+      padding: 50px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    h1,
+    h2,
+    h3 {
+      line-height: 1.08;
+      text-wrap: balance;
+      letter-spacing: -0.045em;
+      margin: 12px 0 18px;
+    }
+    h1 {
+      font-size: clamp(38px, 5.6vw, 74px);
+      max-width: 900px;
+    }
+    h2 {
+      font-size: clamp(29px, 4vw, 44px);
+    }
+    h3 {
+      font-size: 23px;
+    }
+    p {
+      max-width: 76ch;
+      margin: 0 0 24px;
+      color: #bdcfdd;
+    }
+    section:first-child p {
+      font-size: 18px;
+    }
+    a {
+      color: var(--sea);
+    }
+    .figure {
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+    }
+    svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      min-width: 800px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 32px;
+      align-items: center;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      image-rendering: pixelated;
+      border: 8px solid #101a24;
+      border-radius: 12px;
+    }
+    label {
+      display: grid;
+      gap: 6px;
+    }
+    select,
+    input,
+    button {
+      padding: 10px 12px;
+      background: #152433;
+      color: inherit;
+      border: 1px solid #476075;
+      font: inherit;
+      border-radius: 9px;
+      max-width: 100%;
+      min-width: 0;
+      accent-color: var(--sea);
+    }
+    input[type="number"] {
+      width: 140px;
+    }
+    button {
+      cursor: pointer;
+    }
+    button:hover,
+    select:hover {
+      border-color: var(--sea);
+    }
+    #next {
+      background: var(--sea);
+      color: #0b2123;
+      font-weight: 650;
+    }
+    *:focus-visible {
+      outline: 3px solid #ffbf72;
+      outline-offset: 3px;
+    }
+    .controls {
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .controls label {
+      flex-grow: 1;
+    }
+    #readout {
+      display: block;
+      margin-top: 12px;
+      color: var(--sea);
+      font:
+        14px/1.5 ui-monospace,
+        monospace;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-variant-numeric: tabular-nums;
+      margin-bottom: 24px;
+    }
+    th,
+    td {
+      width: 33%;
+      padding: 15px 8px;
+      border-bottom: 1px solid var(--line);
+    }
+    i {
+      display: block;
+      height: 6px;
+      border-radius: 3px;
+      background: var(--sea);
+      margin-top: 8px;
+    }
+    td:last-child i {
+      background: #ffca89;
+    }
+    footer {
+      padding: 30px 0;
+      color: #a6bdd0;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    @media (max-width: 820px) {
+      .grid {
+        grid-template-columns: 1fr;
+        gap: 20px;
+      }
+      main,
+      header {
+        padding-inline: 18px;
+      }
+      nav {
+        gap: 12px;
+        font-size: 14px;
+      }
+      section {
+        padding: 30px 0;
+      }
+      table {
+        font-size: 14px;
+      }
+      th,
+      td {
+        padding-inline: 4px;
+      }
+    }
+    @media print {
+      svg {
+        min-width: 0;
+      }
+      .figure {
+        overflow: visible;
+      }
+      body {
+        print-color-adjust: exact;
+      }
+      section {
+        break-inside: avoid;
+      }
+      nav {
+        display: none;
+      }
+    }
+    details {
+      border-bottom: 1px solid var(--line);
+      padding: 8px 0;
+    }
+    summary {
+      padding: 10px 0;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    summary span {
+      color: #bdcfdd;
+      font-weight: 400;
+      margin-left: 10px;
+      font-size: 14px;
+    }
+    details label {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      cursor: pointer;
+      min-height: 42px;
+      padding: 4px 10px;
+    }
+    details label:hover,
+    summary:hover {
+      background: #172433;
+    }
+    details b {
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+    }
+    details input {
+      width: 18px;
+      height: 18px;
+      flex: none;
+    }
+    #counts {
+      color: var(--sea);
+    }
+  </style>
+  <header>
+    <strong>Tilekin Studio <b> / </b> Desktop</strong>
+    <nav>
+      <a href="#design">Architecture</a><a href="#demo">Try the solver</a
+      ><a href="#performance">Measurements</a><a href="#checklist">Checklist</a>
+    </nav>
+  </header>
+  <main>
+    <section id="design">
+      <small>ENGINEERING NOTES &nbsp; / &nbsp; 0.6 PREVIEW</small>
+      <h1>From a single tile to a playable map.</h1>
+      <p>
+        Tilekin builds edges, corners and animation frames from source art. One
+        editable project drives the preview and ten game engine exporters.
+        Here’s how the desktop app moves a change from the editor to disk.
+      </p>
+      <div
+        class="figure"
+        tabindex="0"
+        role="region"
+        aria-label="Architecture diagram. Scroll horizontally on small screens."
+      >
+        <!--DIAGRAM-->
+      </div>
+    </section>
+    <section id="demo">
+      <small>01 &nbsp; / &nbsp; LIVE EXAMPLE</small>
+      <h2>Build a coastline or connect a world</h2>
+      <div class="grid">
+        <div>
+          <canvas
+            id="map"
+            width="672"
+            height="384"
+            role="img"
+            aria-label="Generated 28 by 16 terrain map"
+          ></canvas
+          ><output id="readout"></output>
+        </div>
+        <div>
+          <div class="controls">
+            <label
+              >Generator<select id="mode">
+                <option value="shore">Wave Function Collapse</option>
+                <option value="land">A* landscape</option>
+                <option value="rooms">A* dungeon</option>
+              </select></label
+            ><label
+              >Seed<input
+                id="seed"
+                type="number"
+                value="72"
+                step="1"
+                min="0"
+                max="4294967295"
+            /></label>
+          </div>
+          <div class="controls">
+            <button id="next">Next seed</button
+            ><button id="reset">Reset</button>
+          </div>
+          <p id="guide"></p>
+          <label id="scrub"
+            >Replay solution<input
+              type="range"
+              id="step"
+              min="0"
+              max="448"
+              value="448"
+          /></label>
+        </div>
+      </div>
+    </section>
+    <section id="performance">
+      <small>02 &nbsp; / &nbsp; PERFORMANCE</small>
+      <h2>What does a color pass cost?</h2>
+      <p>
+        Each atlas contains 64 tiles per frame. We ran one warm-up and five
+        timed passes per backend. The GPU path includes upload, dispatch and
+        readback. The table shows median times for the color pass alone. Shorter
+        bars are faster.
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th>Tile size × frames</th>
+            <th>CPU</th>
+            <th>
+              GPU ·
+              <!--DEVICE-->
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <!--ROWS-->
+        </tbody>
+      </table>
+      <p>
+        The app uses the CPU by default. Keeping the pixels on the GPU between
+        operations could reduce transfer time. The benchmark checks that the
+        warm-up produces the same RGBA bytes on both paths before reporting
+        timings.
+      </p>
+    </section>
+    <section>
+      <small>03 &nbsp; / &nbsp; DESIGN DECISIONS</small>
+      <h2>What stays local?</h2>
+      <div class="grid">
+        <div>
+          <h3>Shared cells, individual projects</h3>
+          <p>
+            Each editor merges changes to a Yjs map. Participants decide when to
+            copy the grid into their project. The relay keeps the room in memory
+            for one minute after the last editor leaves.
+          </p>
+        </div>
+        <div>
+          <h3>Reversible experiments</h3>
+          <p>
+            Branch checkpoints live in IndexedDB. The merge walks parent links
+            and combines independent edits. If both sides changed the same
+            setting, the editor asks which value to keep.
+          </p>
+        </div>
+      </div>
+    </section>
+    <section id="checklist">
+      <small>04 &nbsp; / &nbsp; PERSONAL TEST LOG</small>
+      <h2>Try all 200 checks</h2>
+      <p>
+        The first ten groups cover new features. The next ten cover everyday
+        editing. Tick off the behaviors you’ve tested yourself. Your marks stay
+        in this browser when local storage is available.
+      </p>
+      <div class="controls">
+        <label
+          >Find a check<input
+            type="search"
+            id="query"
+            placeholder="Try merge, size or 02.04"
+        /></label>
+        <output id="counts"></output>
+      </div>
+      <div id="list"><!--LIST--></div>
+    </section>
+    <footer>
+      Tilekin Studio · Rust, Tauri, TypeScript and WebAssembly · This demo runs
+      offline with the editor’s terrain algorithms.
+    </footer>
+  </main>
+  <!--DEMO-->
+</html>

@@ -1,6 +1,6 @@
 {
   "productName": "Tilekin Studio",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "identifier": "studio.tilekin.desktop",
   "build": { "frontendDist": "dist", "beforeBuildCommand": "npm run build" },
   "app": {
@@ -15,7 +15,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self' ipc: http://ipc.localhost; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-src 'none'"
+      "csp": "default-src 'self' ipc: http://ipc.localhost; connect-src 'self' ipc: http://ipc.localhost ws://127.0.0.1:43721; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-src 'none'"
     }
   },
   "bundle": {

@@ -1,0 +1,57 @@
+{
+  "Unity": [
+    "Independent",
+    "StudioTerrain.cs StudioJunction.cs StudioWorld.cs Editor/StudioImport.cs",
+    "Copy into Assets and run Build palette from Terrain.json."
+  ],
+  "Godot": [
+    "Shared",
+    "Terrain.tres Terrain.gd GodotAtlas.png",
+    "Attach Terrain.gd to a TileMapLayer in Godot 4.3+. Native random starts use the engine clock."
+  ],
+  "GameMaker": [
+    "Independent",
+    "Tiles.png Motion.gml AutoTiles.csv",
+    "Set tile dimensions on Tiles.png. Reserve cell zero and call tilekin_update from Step."
+  ],
+  "Unreal": [
+    "Static",
+    "Paper2D.png Paper2D.json Grid.csv",
+    "Enable Paper 2D. Keep the JSON beside the texture. If import fails create the Tile Set manually."
+  ],
+  "Defold": [
+    "Independent",
+    "terrain.tilesource terrain.tilemap motion.script terrain_data.lua",
+    "Place at project root. Attach the terrain component and motion.script."
+  ],
+  "Phaser": [
+    "Independent",
+    "TerrainScene.js",
+    "Serve the files over HTTP and register TerrainScene with Phaser."
+  ],
+  "Construct": [
+    "Independent",
+    "terrain.js",
+    "Create a Tilemap named Terrain and add Terrain.json to Project Files."
+  ],
+  "GDevelop": [
+    "Shared",
+    "Animated.json Animated.png Static.json",
+    "Use an External Tilemap with Animated.json and Animated.png. Set animation speed to the project FPS."
+  ],
+  "RPGMaker": [
+    "Static",
+    "Terrain_A1.png Terrain_A2.png Terrain_A5.png Terrain_B.png",
+    "Assign sheets at 48 px. This preview uses B. Only A1 uses three water frames."
+  ],
+  "Bevy": [
+    "Independent",
+    "Cargo.toml src/main.rs assets/Atlas.png",
+    "Run the example with cargo run. The sample uses a rectangular grid."
+  ],
+  "Universal": [
+    "Shared",
+    "Map.tmj Tiles.aseprite Atlas.gif",
+    "Open Map.tmj in Tiled or import the loose PNGs."
+  ]
+}

@@ -1,3 +1,4 @@
+import { Hint, hasHint } from "./tools/hints";
 import { Layers, Shelf, AdvancedOptions } from "./advanced";
 import { Lock, Unlock } from "lucide-react";
 import React, { useState, useRef, useEffect } from "react";
@@ -55,18 +56,21 @@ function Slider({
   set: (n: number) => void;
 }) {
   return (
-    <label className="meter">
-      <span>{name}</span>
-      <input
-        aria-label={name}
-        type="range"
-        min={lo}
-        max={hi}
-        value={value}
-        onChange={(ev) => set(+ev.target.value)}
-      />
-      <output>{value}</output>
-    </label>
+    <div className="meterWithHint">
+      <label className="meter">
+        <span>{name}</span>
+        <input
+          aria-label={name}
+          type="range"
+          min={lo}
+          max={hi}
+          value={value}
+          onChange={(ev) => set(+ev.target.value)}
+        />
+        <output>{value}</output>
+      </label>
+      {hasHint(name) && <Hint name={name} />}
+    </div>
   );
 }
 export function Maker(props: Options) {

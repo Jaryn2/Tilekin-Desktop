@@ -182,6 +182,11 @@ pub fn select(p: &Project, mode: &str, index: usize) -> Res<Project> {
             "lit",
             "editable",
             "includeMaps",
+            "fxLift",
+            "fxContrast",
+            "fxLevels",
+            "fxMono",
+            "fxGpu",
         ]
         .contains(&k.as_str())
         {
@@ -293,6 +298,9 @@ impl Project {
         self.render_light(1, 0)
     }
     pub fn render_light(&self, season: u32, phase: u32) -> Res<RgbaImage> {
+        crate::render::atlas(self, season, phase)
+    }
+    pub(crate) fn raw_sheet(&self, season: u32, phase: u32) -> Res<RgbaImage> {
         let w = &self.studio.work;
         if w.advanced.is_null() {
             return Ok(self.atlas());

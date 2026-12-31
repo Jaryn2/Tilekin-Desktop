@@ -21,7 +21,9 @@ if set(groups)!=set(checks) or len(groups)!=10 or any(len(g)!=10 for g in groups
     sys.exit("Expected ten groups of ten features")
 if len({item.casefold().strip() for g in groups.values() for item in g if item.strip()})!=100:
     sys.exit("Expected 100 distinct labels")
-intro="""# Tilekin Studio 0.5.1 · permanent feature checklist
+intro="""# Tilekin Studio 0.6 · permanent feature checklist
+
+The [0.6 engineering checklist](ENGINEERING-PLAN.md) covers the 200 additional criteria. See the [verification notes](docs/engineering/README.md) for this preview. The earlier validation records below apply to their original builds.
 
 This inventory belongs to Desktop. A checked item means the feature has an implementation. Tests are listed by area. A check does not certify every combination, macOS dialog or target engine. Run python3 scripts/checklist.py --check after making changes. Update the inventory in ui/features.json and the evidence in scripts/checklist.py, then regenerate this file.
 

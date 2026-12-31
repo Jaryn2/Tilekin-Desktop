@@ -1,8 +1,20 @@
-# Tilekin Studio 0.5.1 preview
+# Tilekin Studio Desktop · 0.6 preview
 
 Standalone Rust and Tauri desktop editor with a React and TypeScript interface. It runs without a game engine. The Unity package remains a separate product. Studio never discovers, updates or installs into existing game projects automatically.
 
 [Advanced editor and verification](ADVANCED.md) · [Willow Inlet sample](Samples/Willow%20Inlet.tilekin) · [0.3 guide](PREVIEW-03.md) · [Permanent feature checklist](FEATURES.md) · [Try Ember Quay](Samples/Ember%20Quay.tilekin) · [Plan](PLAN-03.md)
+
+## New in the 0.6 source preview
+
+Press **⌘ K** or **Ctrl K** to find a tool. Try **Terrain solver** for a coastline, **Connected worlds** for a route or **Material graph** for a source tile. Use **Project health**, **Seam repair** and **Export inspector** before exporting. Open **Workspace** for layout and accessibility preferences.
+
+[Engineering guide and diagrams](docs/engineering/README.md) · [200 implementation criteria](ENGINEERING-PLAN.md) · [Plugin examples](examples/plugins/README.md) · [Offline algorithm demo](docs/engineering/index.html)
+
+![Desktop data flow](docs/engineering/architecture.svg)
+
+## Previous downloads · 0.5.1
+
+These downloads predate the 0.6 tools. Build the current source to try them.
 
 | Platform | File |
 |---|---|

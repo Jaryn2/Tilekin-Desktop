@@ -1,4 +1,6 @@
-# Tilekin Studio 0.5.1 · permanent feature checklist
+# Tilekin Studio 0.6 · permanent feature checklist
+
+The [0.6 engineering checklist](ENGINEERING-PLAN.md) covers the 200 additional criteria. See the [verification notes](docs/engineering/README.md) for this preview. The earlier validation records below apply to their original builds.
 
 This inventory belongs to Desktop. A checked item means the feature has an implementation. Tests are listed by area. A check does not certify every combination, macOS dialog or target engine. Run python3 scripts/checklist.py --check after making changes. Update the inventory in ui/features.json and the evidence in scripts/checklist.py, then regenerate this file.
 

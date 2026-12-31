@@ -15,6 +15,8 @@ mod forge;
 mod junction;
 mod maps;
 mod motion;
+mod plugins;
+mod render;
 mod studio;
 mod style;
 mod work;
@@ -174,6 +176,36 @@ async fn action(app: tauri::AppHandle, op: String, args: Value) -> Res<Value> {
     let conn = app.state::<connect::Connection>();
     let live = conn.0.lock().map_err(err)?.clone();
     match op.as_str() {
+        "module" => tauri::async_runtime::spawn_blocking(move || plugins::run(&args))
+            .await
+            .map_err(err)?,
+        "download" => {
+            use base64::Engine;
+            let name = safe(args["name"].as_str().unwrap_or("Tilekin"));
+            let suffix = match args["type"].as_str() {
+                Some("png") => "png",
+                Some("bin") => "bin",
+                Some("csv") => "csv",
+                _ => "json",
+            };
+            let bytes = base64::engine::general_purpose::STANDARD
+                .decode(args["payload"].as_str().unwrap_or_default())
+                .map_err(err)?;
+            if bytes.is_empty() || bytes.len() > 64 * 1024 * 1024 {
+                return Err("Use a nonempty file below 64 MiB.".into());
+            }
+            let Some(file) = rfd::AsyncFileDialog::new()
+                .set_file_name(format!("{name}.{suffix}"))
+                .add_filter(suffix, &[suffix])
+                .save_file()
+                .await
+            else {
+                return Ok(Value::Null);
+            };
+            export::atomic(file.path(), &bytes)?;
+            Ok(json!(true))
+        }
+
         "exchange" => {
             let path = app.path().app_data_dir().map_err(err)?;
             let mut action = args["action"].as_str().unwrap_or("list").to_owned();
@@ -218,7 +250,7 @@ async fn action(app: tauri::AppHandle, op: String, args: Value) -> Res<Value> {
             .await
             .map_err(err)?
         }
-        "advanced" | "region" | "building" | "lights" | "batch" | "reference" => {
+        "performance" | "advanced" | "region" | "building" | "lights" | "batch" | "reference" => {
             tauri::async_runtime::spawn_blocking(move || automation::operation(&op, args))
                 .await
                 .map_err(err)?

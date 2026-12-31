@@ -29,7 +29,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y clang zlib1g-dev libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf
       - run: python scripts/checklist.py --check
+      - run: python scripts/roadmap.py --check
       - run: npm ci
+      - run: node tests/algorithms.mjs
       - run: npm run build
       - run: cargo test --release --locked
       - if: runner.os == 'macOS'
@@ -44,12 +46,14 @@ jobs:
           studio=target/release/tilekin-studio
           python tests/advanced.py "$studio" --all
           python tests/options.py "$studio"
+          python tests/engineering.py "$studio"
           python tests/settings.py "$studio"
           python tests/roundtrip.py "$studio"
           python tests/features.py "$studio"
           python tests/adapter_pixels.py "$studio"
           python tests/engines/fixture.py "$studio" "$RUNNER_TEMP/engine-test"
           node tests/adapters.mjs "$RUNNER_TEMP/engine-test"
+          node scripts/validate.mjs "$RUNNER_TEMP/engine-test"
       - run: npm run desktop -- --ci
       - uses: actions/upload-artifact@v4
         with:

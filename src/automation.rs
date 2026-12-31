@@ -233,6 +233,7 @@ pub fn operation(name: &str, args: Value) -> Res<Value> {
         Project::default()
     };
     match name {
+        "performance" => crate::render::service(&p, &args),
         "region" | "building" | "lights" | "batch" | "reference" => {
             crate::delivery::preview(&p, name, &args)
         }
@@ -478,7 +479,11 @@ pub fn cli(args: &[String]) -> Res<()> {
             let v: Value = serde_json::from_reader(std::io::stdin()).map_err(err)?;
             println!(
                 "{}",
-                operation(v["op"].as_str().unwrap_or(""), v["args"].clone())?
+                if v["op"] == "module" {
+                    crate::plugins::run(&v["args"])?
+                } else {
+                    operation(v["op"].as_str().unwrap_or(""), v["args"].clone())?
+                }
             )
         }
         "default" => println!("{}", json!(Project::default())),

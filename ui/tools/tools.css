@@ -1,0 +1,557 @@
+:root {
+  --tool-scale: 1;
+  --ring: #a3f4d3;
+}
+:root[data-theme="light"] {
+  --ring: #15533c;
+}
+:root[data-bold="true"] {
+  --border: #bbc4d1;
+  --sub: #f1f6fc;
+  --raised: #273545;
+  --bg: #02060c;
+  --pane: #0e141a;
+  --pick: #113a30;
+  --accent: #98f7cb;
+  color: white;
+  color-scheme: dark;
+}
+:root[data-bold="true"][data-theme="light"] {
+  --border: #152d42;
+  --sub: #1b2636;
+  --raised: #eef1f5;
+  --bg: #eef3f5;
+  --pane: white;
+  --pick: #c6f7e2;
+  color: #071420;
+  color-scheme: light;
+}
+:root[data-bold="true"] :is(button, input, select) {
+  border-color: var(--border);
+}
+:root[data-still="true"] *,
+:root[data-still="true"] *::after,
+:root[data-still="true"] *::before {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::after,
+  *::before {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+svg.visionFilters {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+:root[data-vision="Protan"] {
+  --vision: url(#visionProtan);
+}
+:root[data-vision="Deutan"] {
+  --vision: url(#visionDeutan);
+}
+:root[data-vision="Tritan"] {
+  --vision: url(#visionTritan);
+}
+:root[data-vision="Grayscale"] {
+  --vision: grayscale(1);
+}
+:is(.field canvas, .toolBody canvas, .visionDemo, .atlasView img) {
+  filter: var(--vision, none);
+}
+.visionDemo {
+  display: flex;
+  min-height: 55px;
+  overflow: hidden;
+  border-radius: 7px;
+}
+.visionDemo div {
+  flex: 1;
+}
+#root :is(header, aside, .desk, dialog, footer) {
+  zoom: calc(var(--scale, 1) * var(--tool-scale));
+}
+#root .maker .desk {
+  zoom: 1;
+}
+@media (min-width: 901px) {
+  #root main.maker:not(:has(.desk)),
+  #root:has(.desk) main.maker {
+    grid-template-columns: minmax(0, var(--art-w, 46fr)) minmax(
+        0,
+        var(--panel-w, 54fr)
+      );
+  }
+  :root[data-dock="Left"] #root main.maker {
+    grid-template-columns: minmax(0, var(--panel-w)) minmax(0, var(--art-w));
+  }
+  :root[data-dock="Left"] .controlPane {
+    order: -1;
+    border-inline: 1px solid var(--border);
+  }
+}
+:root[data-controls="true"] #root main.maker {
+  grid-template-columns: minmax(0, 1fr);
+}
+:root[data-controls="true"] main.maker .controlPane {
+  display: none;
+}
+@media (max-width: 1100px) {
+  .toolText {
+    display: none;
+  }
+  #root header {
+    gap: 6px;
+    padding: 8px;
+  }
+  #root header .end {
+    gap: 4px;
+  }
+}
+@media (max-width: 740px) {
+  #root header nav,
+  #root header .line {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  #root header {
+    max-height: 36dvh;
+    overflow: auto;
+  }
+  #root header button {
+    padding: 6px 8px;
+  }
+}
+#root dialog.toolDialog {
+  zoom: 1;
+  width: min(1140px, 96vw);
+  max-width: none;
+  height: min(814px, 94dvh);
+  max-height: 96dvh;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 13px;
+  background: var(--bg);
+  container-type: inline-size;
+}
+.toolDialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.toolDialog > .bar {
+  border-bottom: 1px solid var(--border);
+  background: var(--pane);
+  padding: 11px 18px;
+}
+.toolDialog > .bar h1 {
+  font-size: 1.05rem;
+  font-weight: 630;
+}
+.toolShell {
+  display: grid;
+  grid-template-columns: 194px minmax(0, 1fr);
+  min-height: 0;
+  flex: 1;
+}
+.toolShell.compactNav {
+  grid-template-columns: 62px minmax(0, 1fr);
+}
+.railWrap {
+  background: var(--pane);
+  min-height: 0;
+  overflow: auto;
+  border-inline-end: 1px solid var(--border);
+  padding: 9px;
+}
+.railWrap select {
+  display: none;
+}
+.rail button {
+  width: 100%;
+  background: none;
+  justify-content: start;
+  font-weight: 500;
+  gap: 10px;
+  margin: 2px 0;
+  min-height: 36px;
+  padding: 7px 10px;
+  text-align: start;
+}
+.rail button[aria-pressed="true"] {
+  background: var(--pick);
+}
+.rail svg {
+  width: 16px;
+  height: 16px;
+}
+.rail h3 {
+  color: var(--sub);
+  font-size: 0.8rem;
+  margin: 15px 10px 6px;
+  font-weight: 550;
+}
+.compactNav .rail :is(h3, span) {
+  display: none;
+}
+.compactNav .rail > div {
+  border-top: 1px solid var(--border);
+  margin-top: 6px;
+  padding-top: 6px;
+}
+.toolBody {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 20px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  position: relative;
+  container-type: inline-size;
+}
+.toolBody:focus-visible {
+  outline-offset: -3px;
+}
+.toolTitle {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  margin: 0 0 16px;
+}
+.toolTitle strong {
+  font-size: 1.4rem;
+  letter-spacing: -0.02em;
+}
+.toolBody
+  :is(p, label, button, select, small, input, dt, dd, code, .toolStatus) {
+  font-size: calc(0.94rem * var(--tool-scale));
+  line-height: 1.45;
+}
+.toolBody :is(small, code) {
+  font-size: calc(0.86rem * var(--tool-scale));
+}
+.toolBody :is(button, select, input:not([type="checkbox"])) {
+  max-width: 100%;
+}
+.toolBody section {
+  min-width: 0;
+}
+.toolBody > section,
+.duo > section {
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--pane);
+  padding: 18px;
+  align-self: start;
+}
+.duo {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+.toolBody h2 {
+  font-size: calc(1.13rem * var(--tool-scale));
+  letter-spacing: -0.01em;
+}
+.toolBody h3 {
+  font-size: 1rem;
+  margin: 20px 0 6px;
+}
+.toolBody section > button {
+  margin-top: 12px;
+  width: 100%;
+}
+.toolBody .notice,
+.toolBody [role="alert"] {
+  border-inline-start: 3px solid #e4a853;
+  padding: 8px 12px;
+  background: var(--bg);
+  border-radius: 3px;
+  color: inherit;
+}
+.toolBody .toolStatus:not(:empty) {
+  position: sticky;
+  bottom: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin-top: 12px;
+  background: var(--raised);
+  box-shadow: 0 3px 16px #0003;
+  z-index: 1;
+}
+.actions,
+.finding,
+.toolToggle,
+.hintRow,
+.meterWithHint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.actions {
+  margin-block: 12px;
+}
+.actions > label {
+  margin: 0;
+  flex: 1;
+  min-width: min(165px, 100%);
+}
+.finding {
+  justify-content: space-between;
+  border-top: 1px solid var(--border);
+  padding: 11px 0;
+}
+.finding span {
+  flex: 1;
+  min-width: min(200px, 100%);
+}
+.toolRange {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0 8px;
+}
+.toolRange input {
+  grid-column: 1/-1;
+}
+.toolRange output,
+.toolBody dl {
+  font-variant-numeric: tabular-nums;
+}
+.toolBody dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+}
+.toolBody dt {
+  color: var(--sub);
+}
+.toolBody dd {
+  margin: 0;
+  text-align: end;
+}
+.toolBody details {
+  padding: 12px 0;
+}
+.toolBody summary {
+  cursor: pointer;
+}
+.toolBody .pixelView,
+.examplePanel .pixelView {
+  position: relative;
+  max-width: 100%;
+  background: repeating-conic-gradient(#303943 0 25%, #242b36 0 50%) 50%/16px
+    16px;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.pixelView canvas,
+.atlasView canvas,
+.atlasView img {
+  display: block;
+  image-rendering: pixelated;
+  width: 100%;
+  max-height: none;
+  height: auto;
+  max-width: none;
+}
+.toolBody .pixelView .gridCursor {
+  position: absolute;
+  min-height: 0;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  border-radius: 0;
+  padding: 0;
+}
+.pixelView:has(.gridCursor) {
+  cursor: crosshair;
+}
+.gridCursor:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -2px;
+  box-shadow: inset 0 0 0 4px black;
+}
+.sceneGrid,
+.atlasView {
+  overflow: auto;
+  max-height: 46dvh;
+  padding: 4px;
+  background: var(--bg);
+  border-radius: 8px;
+}
+.toolBody .legend {
+  margin: 10px 0;
+}
+.atlasView.compact {
+  max-height: 250px;
+}
+.seam {
+  display: flex;
+  align-items: center;
+}
+.seam.stacked {
+  flex-direction: column;
+  width: 55%;
+  margin: auto;
+}
+.seam .pixelView {
+  border-radius: 0;
+}
+.nodeList,
+.profileRows,
+.scrollList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 10px 0;
+}
+.scrollList {
+  max-height: 40dvh;
+  overflow: auto;
+  padding: 4px;
+}
+.nodeList button,
+.scrollList button,
+.profileRows button {
+  justify-content: flex-start;
+  gap: 12px;
+  text-align: start;
+}
+.nodeList small,
+.profileRows small,
+.commandBox svg {
+  margin-inline-start: auto;
+}
+.nodeList .pixelView,
+.scrollList .pixelView {
+  width: 40px !important;
+  flex-shrink: 0;
+  max-height: 48px;
+}
+.nodeList button {
+  position: relative;
+}
+.nodeList {
+  position: relative;
+  padding-left: 44px;
+}
+.nodeList button {
+  height: 52px;
+  min-height: 52px;
+}
+.wires {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 44px;
+  height: 100%;
+  overflow: visible;
+}
+@media (max-width: 540px) {
+  .nodeList {
+    padding-left: 20px;
+  }
+  .wires {
+    width: 20px;
+  }
+  .nodeList button {
+    gap: 6px;
+  }
+}
+.commandBox label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.commandBox input {
+  margin: 0;
+}
+.commandBox button[aria-selected="true"] {
+  background: var(--pick);
+  border-color: var(--ring);
+}
+.hintRow,
+.meterWithHint {
+  flex-wrap: nowrap;
+  position: relative;
+}
+.hintRow > label,
+.meterWithHint > label {
+  flex: 1;
+  min-width: 0;
+}
+.exampleHint > button {
+  width: 28px;
+  min-height: 28px;
+  padding: 4px;
+  background: transparent;
+  color: var(--sub);
+}
+.examplePanel {
+  position: absolute;
+  right: 0;
+  top: 90%;
+  width: min(255px, 100%);
+  padding: 13px;
+  z-index: 8;
+  background: var(--pane);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 6px 24px #0005;
+}
+.examplePanel .actions > div {
+  flex: 1;
+  font-size: 0.84rem;
+}
+.examplePanel p {
+  margin: 0;
+  font-size: 0.9rem;
+}
+@media (hover: hover) {
+  .rail button:hover,
+  .exampleHint > button:hover {
+    background: var(--raised);
+  }
+}
+@container (max-width:640px) {
+  .toolShell,
+  .toolShell.compactNav {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .rail {
+    display: none;
+  }
+  .railWrap {
+    padding: 4px 14px 10px;
+  }
+  .railWrap select {
+    display: block;
+  }
+  .toolBody {
+    padding: 12px;
+  }
+  .duo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .duo > section,
+  .toolBody > section {
+    padding: 13px;
+  }
+}

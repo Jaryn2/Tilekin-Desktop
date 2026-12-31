@@ -1,6 +1,6 @@
 [package]
 name = "tilekin-studio"
-version = "0.5.1"
+version = "0.6.0"
 edition = "2021"
 build = "build.rs"
 [build-dependencies]
@@ -17,6 +17,10 @@ tiny_http="0.12"
 tempfile="3"
 getrandom="0.3"
 wait-timeout="0.2"
+wgpu = "24.0.5"
+pollster = "0.4"
+bytemuck = "1"
+wasmi = "0.46"
 [features]
 default= ["custom-protocol"]
 custom-protocol= ["tauri/custom-protocol"]

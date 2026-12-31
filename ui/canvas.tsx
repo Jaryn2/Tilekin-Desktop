@@ -257,8 +257,16 @@ export function Stage({
     [grid, setGrid] = useState(false),
     [paint, setPaint] = useState(true),
     [play, setPlay] = useState(
-      !matchMedia("(prefers-reduced-motion: reduce)").matches,
+      !matchMedia("(prefers-reduced-motion: reduce)").matches &&
+        document.documentElement.dataset.still !== "true",
     );
+  useEffect(() => {
+    function pref() {
+      if (document.documentElement.dataset.still === "true") setPlay(false);
+    }
+    window.addEventListener("tilekin:layout", pref);
+    return () => window.removeEventListener("tilekin:layout", pref);
+  }, []);
   const [swatches, palette] = useState<string[]>([]);
   const [frame, setFrame] = useState(0),
     [render, setRender] = useState<{

@@ -1,5 +1,5 @@
 import { api, type Project, type Preview } from "./model";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 export type Layer = {
   rise?: number;
   mask?: number[];
@@ -210,9 +210,14 @@ export const settings: Record<
 };
 export function useSheet(p: Project, report: Tools["report"]) {
   const [v, set] = useState<Sheet>();
+  // Only one render can be in flight. Keep the latest request during a drag.
+  const queue = useRef<{ active: boolean; next?: () => Promise<void> }>({
+    active: false,
+  });
   useEffect(() => {
     let live = true;
-    const t = setTimeout(async () => {
+    const job = async () => {
+      if (!live) return;
       try {
         const data = await api<Preview>("preview", { project: p });
         if (!live) return;
@@ -222,6 +227,21 @@ export function useSheet(p: Project, report: Tools["report"]) {
         if (live) set({ img, p, data });
       } catch (e) {
         if (live) report(String(e));
+      }
+    };
+    const t = setTimeout(async () => {
+      const q = queue.current;
+      q.next = job;
+      if (q.active) return;
+      q.active = true;
+      try {
+        while (q.next) {
+          const task = q.next;
+          q.next = undefined;
+          await task();
+        }
+      } finally {
+        q.active = false;
       }
     }, 40);
     return () => {

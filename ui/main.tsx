@@ -31,7 +31,18 @@ import { Workshop, desks, applyPrefs } from "./workshop";
 import { Desk } from "./desk";
 import { resizeStudio, sections, usePref } from "./studio";
 import "./studio.css";
+import { Palette, tools } from "./tools/palette";
+import {
+  applyLayout,
+  getLayout,
+  RestorePanel,
+  Vision,
+} from "./tools/workspace";
+import { Search, PanelsTopLeft } from "lucide-react";
+import "./tools/tools.css";
+const Toolbox = React.lazy(() => import("./tools/index"));
 applyPrefs();
+applyLayout(getLayout());
 const images = library.sets.map(
   (s, i) => new URL(`./thumb${i}.png`, import.meta.url).href,
 );
@@ -52,7 +63,18 @@ function Dialog({
     return () => d.close();
   }, []);
   return (
-    <dialog ref={ref} onCancel={close} aria-labelledby="dialogTitle">
+    <dialog
+      className={
+        name === "Editor tools"
+          ? "toolDialog"
+          : name === "Commands"
+            ? "commandsDialog"
+            : undefined
+      }
+      ref={ref}
+      onCancel={close}
+      aria-labelledby="dialogTitle"
+    >
       <div className="bar">
         <h1 id="dialogTitle">{name}</h1>
         <button aria-label="Close" onClick={close}>
@@ -64,6 +86,7 @@ function Dialog({
   );
 }
 function App({ initial, recover }: { initial: Project; recover: boolean }) {
+  const [tool, openTool] = useState("Terrain solver");
   const [page, section] = useState("Basics"),
     [split, wipe] = useState(false),
     [recent, remember] = useState<{ name: string; p: Project }[]>([]),
@@ -294,8 +317,13 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
       const k = e.key.toLowerCase();
       if (
         k === JSON.parse(localStorage.getItem("studio.shortcut") ?? '"k"') ||
-        k === "f"
+        k === "k"
       ) {
+        e.preventDefault();
+        show("Commands");
+        return;
+      }
+      if (k === "f") {
         e.preventDefault();
         setMode("Workshop");
         teach(-1);
@@ -591,12 +619,62 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
         )
         .join(", ")
     : "";
+  function launch(name: string) {
+    error("");
+    if (tools.includes(name)) {
+      openTool(name);
+      show("Editor tools");
+      return;
+    }
+    show("");
+    if (name === "Save project" || name === "Save as") {
+      void file(name === "Save as" ? "copy" : "save");
+      return;
+    }
+    if (name === "Open project") {
+      switchFile("open");
+      return;
+    }
+    if (name === "Export") {
+      live.pause();
+      show("Export");
+      return;
+    }
+    if (name === "Versions") {
+      void history();
+      return;
+    }
+    if (name === "Tutorials") {
+      show(name);
+      return;
+    }
+    if (name === "Undo" || name === "Redo") {
+      jump(name === "Undo");
+      return;
+    }
+    teach(-1);
+    if (name.startsWith("Advanced · ")) {
+      setMode("Advanced");
+      showTab(name.slice(11));
+      return;
+    }
+    if (name.startsWith("Workshop · ")) {
+      go(name.slice(11));
+      return;
+    }
+    if (modes.includes(name)) {
+      setMode(name);
+      return;
+    }
+    go(name);
+  }
   const close = () => {
     show("");
     error("");
   };
   return (
     <>
+      <Vision />
       <header>
         <div className="brand">
           <img src={images[0]} alt="" />
@@ -624,6 +702,24 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
           ))}
         </nav>
         <div className="line end">
+          <RestorePanel />
+          <button
+            disabled={!!candidate}
+            onClick={() => launch(tool)}
+            aria-label="Editor tools"
+            title="Editor tools"
+          >
+            <PanelsTopLeft />
+            <span className="toolText">Tools</span>
+          </button>
+          <button
+            disabled={!!candidate}
+            onClick={() => show("Commands")}
+            aria-label="Search commands"
+            title="Search commands (Ctrl or ⌘ + K)"
+          >
+            <Search />
+          </button>
           <button
             title="Tutorials"
             aria-label="Tutorials"
@@ -1030,7 +1126,7 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
         {linked ? (
           <button onClick={() => show("Connect")}>Local session active</button>
         ) : (
-          <span>{live.on ? "Sync on · " : ""}Tilekin Studio · 0.5 preview</span>
+          <span>{live.on ? "Sync on · " : ""}Tilekin Studio · 0.6 preview</span>
         )}
       </footer>
       {busy && (
@@ -1040,6 +1136,27 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
       )}
       {modal && (
         <Dialog name={modal} close={close}>
+          {modal === "Commands" && <Palette run={launch} />}
+          {modal === "Editor tools" && (
+            <React.Suspense fallback={<p role="status">Loading tools…</p>}>
+              <Toolbox
+                {...{ p, change, report, tool }}
+                past={hist.current.past}
+                future={hist.current.future}
+                jump={(n) => {
+                  for (let i = 0; i < Math.abs(n); i++) jump(n < 0);
+                  close();
+                }}
+                open={launch}
+                go={launch}
+                target={chosen[0] || "Unity"}
+                send={(name) => {
+                  choose([name]);
+                  launch("Export");
+                }}
+              />
+            </React.Suspense>
+          )}
           {modal === "Connect" && <Connect {...{ p, preview, report }} />}
           {modal === "Project" && (
             <div className="list">
@@ -1155,6 +1272,12 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
           )}
           {modal === "Versions" && (
             <>
+              <div className="actions">
+                <button onClick={() => launch("Visual history")}>
+                  Visual history
+                </button>
+                <button onClick={() => launch("Branches")}>Branches</button>
+              </div>
               <p>
                 Saved locally on this computer. Compare a snapshot or reuse its
                 colors and effects on your current map.
@@ -1296,6 +1419,9 @@ function App({ initial, recover }: { initial: Project; recover: boolean }) {
                   Select all
                 </button>
                 <button onClick={() => choose([])}>Clear</button>
+                <button onClick={() => launch("Export inspector")}>
+                  Inspect export
+                </button>
               </div>
               <p>
                 {p.frames} frames · {p.size * 8} × {p.size * 8 * p.frames} px
