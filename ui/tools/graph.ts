@@ -32,7 +32,18 @@ export function mix(a: number, b: number, t: number) {
     0,
   );
 }
-export function evaluate(nodes: Block[], size: number, seed: number) {
+const empty: number[] = [];
+export type GraphCache = Map<
+  number,
+  { key: string; a: number[]; b: number[]; pixels: number[] }
+>;
+export function evaluate(
+  nodes: Block[],
+  size: number,
+  seed: number,
+  cache?: GraphCache,
+) {
+  const next: GraphCache = new Map();
   if (!Array.isArray(nodes) || !nodes.length || nodes.length > 24)
     throw Error("Use 1–24 nodes.");
   const index = new Map(nodes.map((n) => [n.id, n]));
@@ -68,8 +79,16 @@ export function evaluate(nodes: Block[], size: number, seed: number) {
     )
       throw Error("Invalid graph node.");
     active.add(id);
-    const a = ["Ramp", "Blend", "Edge"].includes(n.kind) ? visit(n.a) : [];
-    const b = n.kind === "Blend" ? visit(n.b) : [];
+    const a = ["Ramp", "Blend", "Edge"].includes(n.kind) ? visit(n.a) : empty;
+    const b = n.kind === "Blend" ? visit(n.b) : empty;
+    const key = JSON.stringify([n, size, seed]);
+    const old = cache?.get(id);
+    if (old && old.key === key && old.a === a && old.b === b) {
+      active.delete(id);
+      output.set(id, old.pixels);
+      next.set(id, old);
+      return old.pixels;
+    }
     const t = n.amount / 100,
       f = 1 + Math.floor(t * 9);
     const wrap = (x: number) => (x + f) % f;
@@ -113,9 +132,14 @@ export function evaluate(nodes: Block[], size: number, seed: number) {
       }
     });
     active.delete(id);
+    next.set(id, { key, a, b, pixels: result });
     output.set(id, result);
     return result;
   }
   for (const n of nodes) visit(n.id);
+  if (cache) {
+    cache.clear();
+    next.forEach((entry, id) => cache.set(id, entry));
+  }
   return output;
 }

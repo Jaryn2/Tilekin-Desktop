@@ -240,9 +240,10 @@ export function world(
             tiles[x + y * w] = 2;
     }
   const roads = new Set<number>();
+  const tree = siteTree(w, h);
   for (let i = 1; i < sites.length; i++) {
     const to = sites[i],
-      from = sites.slice(0, i).sort((a, b) => dist(a, to) - dist(b, to))[0];
+      from = tree.insertAndFind(sites[i - 1], to);
     const route = path(
       w,
       h,
@@ -267,4 +268,67 @@ export function world(
   );
   if (!route.length) throw Error("The destination is unreachable.");
   return { tiles, sites, roads: [...roads], river, route, height };
+}
+
+// Incremental point quadtree. Equal distances retain insertion order.
+export function siteTree(w: number, h: number) {
+  type Quad = {
+    x: number;
+    y: number;
+    size: number;
+    children: Map<number, Quad>;
+    leaf?: [number, number];
+  };
+  const root: Quad = {
+    x: 0,
+    y: 0,
+    size: 2 ** Math.ceil(Math.log2(Math.max(w, h))),
+    children: new Map(),
+  };
+  let order = 0;
+  return {
+    insertAndFind(id: number, target: number) {
+      let q = root;
+      while (q.size > 1) {
+        const size = q.size / 2,
+          dx = +(id % w >= q.x + size),
+          dy = +(Math.floor(id / w) >= q.y + size),
+          key = dx + dy * 2;
+        if (!q.children.has(key))
+          q.children.set(key, {
+            size,
+            x: q.x + dx * size,
+            y: q.y + dy * size,
+            children: new Map(),
+          });
+        q = q.children.get(key)!;
+      }
+      q.leaf ??= [id, order++];
+      const x = target % w,
+        y = Math.floor(target / w);
+      let best = Infinity,
+        rank = Infinity,
+        found = id;
+      function bound(n: Quad) {
+        return (
+          Math.max(n.x - x, x - n.x - n.size + 1, 0) +
+          Math.max(n.y - y, y - n.y - n.size + 1, 0)
+        );
+      }
+      function visit(n: Quad) {
+        const d = bound(n);
+        if (d > best) return;
+        if (n.leaf && (d < best || n.leaf[1] < rank)) {
+          [found, rank] = n.leaf;
+          best = d;
+        }
+        for (const child of [...n.children.values()].sort(
+          (a, b) => bound(a) - bound(b),
+        ))
+          visit(child);
+      }
+      visit(root);
+      return found;
+    },
+  };
 }

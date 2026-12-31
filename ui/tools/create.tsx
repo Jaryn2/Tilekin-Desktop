@@ -14,6 +14,7 @@ import {
   startGraph,
   block,
   evaluate,
+  type GraphCache,
   type Block,
   type NodeKind,
 } from "./graph";
@@ -350,9 +351,17 @@ export function Graph({ p, change, report }: Context) {
   const current = nodes.find((n) => n.id === selected)!;
   const update = (v: Partial<Block>) =>
     put(nodes.map((n) => (n.id === selected ? { ...n, ...v } : n)));
+  const cache = useRef<GraphCache>(new Map());
   const result = useMemo(() => {
     try {
-      return { images: evaluate(nodes, p.size, p.seed) };
+      const before = new Map(cache.current);
+      const images = evaluate(nodes, p.size, p.seed, cache.current);
+      return {
+        images,
+        reused: nodes.filter(
+          (n) => before.get(n.id)?.pixels === images.get(n.id),
+        ).length,
+      };
     } catch (e) {
       return { error: String(e) };
     }
@@ -370,6 +379,11 @@ export function Graph({ p, change, report }: Context) {
     <div className="duo">
       <section>
         <h2>Material graph</h2>
+        {result.images && (
+          <small>
+            Reused {result.reused} of {nodes.length} node previews
+          </small>
+        )}
         <p>
           Choose a node to edit its inputs. Applying its output replaces the
           source and active recipe. Save the graph or apply it before switching

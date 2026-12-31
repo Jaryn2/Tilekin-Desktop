@@ -1,0 +1,26 @@
+name: First run feedback
+description: Tell us where the tileset workflow gets confusing.
+title: "[First run] "
+body:
+  - type: markdown
+    attributes:
+      value: This is a public issue. Use sample art. Remove names, local paths, credentials and private project data from screenshots.
+  - type: input
+    id: build
+    attributes:
+      label: Desktop version and operating system
+      placeholder: 0.6.0 on Windows
+    validations:
+      required: true
+  - type: dropdown
+    id: task
+    attributes:
+      label: What were you doing?
+      options: [Install, Draw, Generate, Animate, Export, Import in engine, Other]
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What did you expect and what happened?
+      description: Include the last action that worked. If you succeeded, tell us which step took the longest.
+    validations:
+      required: true

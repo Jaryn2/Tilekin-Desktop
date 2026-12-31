@@ -174,3 +174,9 @@ The CLI accepts `tilekin-studio deliver PROJECT KIND NEW_FOLDER`. Use pack, shar
 The desktop app uses the bundled art archive. Rebuilding it is optional. In a disposable Unity project with Tilekin 8.1 reference generators, use scripts/Generate.cs.txt as an editor script and execute Generate.Run. Pack the resulting studio-catalog directory with scripts/pack_catalog.py. Normal desktop builds require only the committed data.
 
 For tests/Check.cs, use a disposable Unity project with the Clover Cay Unity export at Assets/Desktop and the test under Assets/Desktop/Editor. Run Check.Run in batch mode. For tests/TideTest.cs, export Samples/Tidepool Trail.tilekin into the same location, copy the test under Editor and run TideTest.Run. These checks generate and rebuild test assets.
+
+## Testing the development branch
+
+Large terrain regions split classification into deterministic row strips. A point quadtree indexes earlier settlements for road routing. The material graph now shows how many cached previews it reused. These changes follow the 0.6.0 release. Downloaded 0.6.0 binaries predate them.
+
+[Share first-run feedback](https://github.com/Jaryn2/Tilekin-Desktop/issues/new?template=first-run.yml) · [Contributing and reproducing bugs](CONTRIBUTING.md)

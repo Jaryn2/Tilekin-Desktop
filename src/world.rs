@@ -92,9 +92,12 @@ pub fn region(p: &Project) -> Region {
     let mut data = vec![];
     let mut counts = [0; 10];
     let mut img = RgbaImage::new(g as u32 * 8, g as u32 * 8);
-    let grid: Vec<_> = (-1..=g)
-        .flat_map(|j| (-1..=g).map(move |i| classify(x0 + i - g / 2, y0 + j - g / 2)))
-        .collect();
+    let workers = if g >= 64 {
+        std::thread::available_parallelism().map_or(1, |n| n.get().min(4))
+    } else {
+        1
+    };
+    let grid = classify_grid(g, workers, |i, j| classify(x0 + i - g / 2, y0 + j - g / 2));
     let get = |i: i32, j: i32| grid[((j + 1) * (g + 2) + i + 1) as usize];
     for j in 0..g {
         for i in 0..g {
@@ -244,4 +247,34 @@ fn world_consistency() {
     p.studio.work.terrain.insert("1,0".into(), 9);
     assert_eq!(region(&p).data["cells"][528], 9);
     assert_eq!(building(&p).dimensions(), (112, 80))
+}
+
+// Keep the one-cell halo so edges agree with the adjacent region.
+fn classify_grid(g: i32, workers: usize, cell: impl Fn(i32, i32) -> u8 + Sync) -> Vec<u8> {
+    let side = (g + 2) as usize;
+    let mut cells = vec![0; side * side];
+    let fill = |start: usize, rows: &mut [u8]| {
+        for (i, value) in rows.iter_mut().enumerate() {
+            *value = cell((i % side) as i32 - 1, (start + i / side) as i32 - 1);
+        }
+    };
+    if workers <= 1 {
+        fill(0, &mut cells);
+    } else {
+        let height = side.div_ceil(workers);
+        std::thread::scope(|scope| {
+            for (stripe, rows) in cells.chunks_mut(height * side).enumerate() {
+                let fill = &fill;
+                scope.spawn(move || fill(stripe * height, rows));
+            }
+        });
+    }
+    cells
+}
+#[test]
+fn terrain_stripes_match_serial() {
+    for g in [8, 63, 64, 89, 96] {
+        let f = |x, y| noise(x, y, 8, 42) as u8;
+        assert_eq!(classify_grid(g, 1, f), classify_grid(g, 4, f));
+    }
 }

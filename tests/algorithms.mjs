@@ -24,6 +24,7 @@ const {
   world,
   block,
   evaluate,
+  siteTree,
   startGraph,
   edges,
   fix,
@@ -152,4 +153,33 @@ test("batch verifier reports an incomplete export and exits nonzero", () => {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("quadtree matches stable linear search including ties", () => {
+  const tree = siteTree(17, 23),
+    sites = [];
+  for (let i = 0; i < 300; i++) {
+    let a = (i * 7) % 391,
+      t = (i * 11) % 391;
+    sites.push(a);
+    const cost = (x) =>
+      Math.abs((t % 17) - (x % 17)) +
+      Math.abs(Math.floor(t / 17) - Math.floor(x / 17));
+    assert.equal(
+      tree.insertAndFind(a, t),
+      [...sites].sort((a, b) => cost(a) - cost(b))[0],
+    );
+  }
+});
+test("graph invalidation follows wires and failed evaluations preserve cache", () => {
+  const cache = new Map(),
+    first = evaluate(startGraph, 16, 44, cache);
+  const nodes = startGraph.map((n) => (n.id === 1 ? { ...n, amount: 75 } : n));
+  const second = evaluate(nodes, 16, 44, cache);
+  assert.equal(first.get(2), second.get(2));
+  assert.notEqual(first.get(5), second.get(5));
+  assert.deepEqual(second, evaluate(nodes, 16, 44));
+  assert.throws(() => evaluate([block(1, "Edge", 1)], 16, 44, cache));
+  assert.equal(cache.get(5).pixels, second.get(5));
+  assert.notEqual(evaluate(nodes, 16, 43, cache).get(2), first.get(2));
 });
